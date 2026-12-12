@@ -32,6 +32,10 @@ async function request(path, options = {}) {
 export const passengerApi = {
   getStops: () => request("/api/stops"),
   getLiveState: () => request("/api/live-state"),
+  checkMetro: (origin, dest) =>
+    request(
+      `/api/metro/check?origin=${encodeURIComponent(origin)}&dest=${encodeURIComponent(dest)}`
+    ),
   locateStop: (lat, lon) =>
     request("/api/passenger/locate", {
       method: "POST",

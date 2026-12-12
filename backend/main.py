@@ -8,6 +8,7 @@ from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+import metro_fallback
 import ml_router
 import passenger_service as ps
 from ml_admin_engine import AdminMLEngine
@@ -155,6 +156,14 @@ async def get_stops() -> list[dict]:
 async def locate_stop(payload: LocateRequest) -> dict:
     async with _db_lock:
         return ps.locate_nearest_stop(payload.lat, payload.lon)
+
+
+@app.get("/api/metro/check")
+async def check_metro_alternative(origin: str, dest: str) -> dict:
+    async with _db_lock:
+        ps.ensure_db_initialized()
+        alt = metro_fallback.get_metro_alternative_from_db(origin, dest)
+        return {"available": bool(alt), "metro_alternative": alt}
 
 
 @app.post("/api/passenger/request")

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Bus, LocateFixed, Navigation, TicketCheck } from "lucide-react";
+import { Bus, LocateFixed, Navigation, TicketCheck, TrainFront } from "lucide-react";
 import { passengerApi, WS_URL } from "./api.js";
 
 const STORAGE_KEY = "tp_passenger_request_id";
@@ -22,6 +22,58 @@ function formatStopwatch(totalSeconds) {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
+function MetroFallbackCard({ metro, onTakeMetro, loading }) {
+  if (!metro) return null;
+  return (
+    <div className="metro-card">
+      <div className="metro-card-head">
+        <span className="metro-badge">
+          <TrainFront size={13} />
+          Beat the Bus Crowd • Namma Metro Available
+        </span>
+      </div>
+
+      <div className="metro-details">
+        <div className="metro-row">
+          <span className="metro-label">Board at:</span>
+          <span className="metro-value">
+            {metro.board_station} ({metro.board_line})
+          </span>
+        </div>
+        {metro.needs_interchange && (
+          <div className="metro-row">
+            <span className="metro-label">Interchange:</span>
+            <span className="metro-value">
+              Switch to {metro.exit_line} at {metro.interchange}
+            </span>
+          </div>
+        )}
+        <div className="metro-row">
+          <span className="metro-label">Exit at:</span>
+          <span className="metro-value">{metro.exit_station}</span>
+        </div>
+        <div className="metro-row">
+          <span className="metro-label">Est. Time &amp; Fare:</span>
+          <span className="metro-value">
+            ~{metro.eta_mins} mins • ₹{metro.fare}
+          </span>
+        </div>
+      </div>
+
+      {onTakeMetro && (
+        <button
+          type="button"
+          className="btn-metro-switch"
+          onClick={onTakeMetro}
+          disabled={loading}
+        >
+          Taking Metro Instead
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function App() {
   const [stops, setStops] = useState([]);
   const [originStopId, setOriginStopId] = useState("STP_BSG");
@@ -36,6 +88,7 @@ export default function App() {
   const [locating, setLocating] = useState(false);
   const [notice, setNotice] = useState(null);
   const [error, setError] = useState(null);
+  const [previewMetro, setPreviewMetro] = useState(null);
 
   const activeReqIdRef = useRef(null);
 
@@ -208,6 +261,25 @@ export default function App() {
     };
   }, [clearSavedRequest, handleSnapshot, fetchLiveState]);
 
+  useEffect(() => {
+    if (activeStatus || boardedMsg || !originStopId || !destStopId || originStopId === destStopId) {
+      setPreviewMetro(null);
+      return;
+    }
+    let active = true;
+    passengerApi
+      .checkMetro(originStopId, destStopId)
+      .then((res) => {
+        if (active) setPreviewMetro(res?.metro_alternative || null);
+      })
+      .catch(() => {
+        if (active) setPreviewMetro(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeStatus, boardedMsg, originStopId, destStopId, stops]);
+
   const handleOriginChange = (newOrigin) => {
     setOriginStopId(newOrigin);
     setRequestMode("MANUAL_SELECT");
@@ -327,6 +399,27 @@ export default function App() {
       setError(err.message || "Could not update boarding status.");
       await fetchLiveState();
     } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleTakingMetroInstead = async () => {
+    if (!activeStatus) return;
+    const metro = activeStatus.metro_alternative;
+    setLoading(true);
+    setError(null);
+    try {
+      await passengerApi.cancelRequest(activeStatus.request_id);
+    } catch {
+      // ignore if already reset
+    } finally {
+      clearSavedRequest();
+      setNotice(
+        metro
+          ? `Switched to Namma Metro (${metro.board_station} → ${metro.exit_station}). Have a safe trip!`
+          : "Switched to Namma Metro. Bus request cancelled."
+      );
+      await fetchLiveState();
       setLoading(false);
     }
   };
@@ -493,6 +586,12 @@ export default function App() {
                 >
                   Cancel Request
                 </button>
+
+                <MetroFallbackCard
+                  metro={activeStatus.metro_alternative}
+                  onTakeMetro={handleTakingMetroInstead}
+                  loading={loading}
+                />
               </>
             );
           }
@@ -537,6 +636,12 @@ export default function App() {
               >
                 Cancel Request
               </button>
+
+              <MetroFallbackCard
+                metro={activeStatus.metro_alternative}
+                onTakeMetro={handleTakingMetroInstead}
+                loading={loading}
+              />
             </>
           );
         })()
@@ -603,6 +708,9 @@ export default function App() {
             {loading ? "Requesting..." : "Request Bus"}
           </button>
         </form>
+      )}
+      {!activeStatus && !boardedMsg && previewMetro && (
+        <MetroFallbackCard metro={previewMetro} />
       )}
     </div>
   );

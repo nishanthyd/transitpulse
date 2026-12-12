@@ -335,3 +335,73 @@ button {
   border-radius: 999px;
   width: fit-content;
 }
+
+.metro-card {
+  background: var(--surface);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  padding: 15px 17px;
+  border: 1px solid #e9d5ff;
+  background: linear-gradient(180deg, #faf5ff 0%, #ffffff 55%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.metro-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.metro-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #6b21a8;
+  background: #f3e8ff;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.metro-details {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.84rem;
+}
+
+.metro-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  line-height: 1.35;
+}
+
+.metro-label {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.metro-value {
+  color: var(--text);
+  font-weight: 700;
+  text-align: right;
+}
+
+.btn-metro-switch {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 11px;
+  border: 1px solid #d8b4fe;
+  background: #ffffff;
+  color: #6b21a8;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.btn-metro-switch:hover:not(:disabled) {
+  background: #faf5ff;
+}

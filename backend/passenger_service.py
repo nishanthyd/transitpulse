@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Literal, Optional
 
 from database import DEFAULT_DB_PATH, ensure_bus_columns, get_connection, init_db
+from metro_fallback import get_metro_alternative, get_metro_alternative_from_db
 from seed_data import seed_database
 
 
@@ -354,6 +355,12 @@ def get_passenger_status(request_id: str, db_path: str = DEFAULT_DB_PATH) -> Dic
         f"Bus {incoming_bus['reg_no']} ({incoming_bus['route_code']}) prioritized here"
     )
 
+    metro_alternative = (
+        get_metro_alternative_from_db(origin_id, req_dict["dest_stop_id"], db_path=db_path)
+        if req_dict["status"] in ("WAITING", "DISPATCHED", "ARRIVED")
+        else None
+    )
+
     return {
         "request_id": req_dict["request_id"],
         "passenger_label": req_dict["passenger_label"],
@@ -379,6 +386,7 @@ def get_passenger_status(request_id: str, db_path: str = DEFAULT_DB_PATH) -> Dic
         "urgency_level": urgency_level,
         "dispatch_note": dispatch_note,
         "incoming_bus": incoming_bus,
+        "metro_alternative": metro_alternative,
     }
 
 
@@ -662,13 +670,19 @@ def get_live_snapshot(db_path: str = DEFAULT_DB_PATH) -> Dict[str, Any]:
         conn.close()
 
     queue_by_stop: Dict[str, List[str]] = {}
+    corridor_counts: Dict[tuple, int] = {}
     for p in raw_reqs:
         if p["status"] in ("WAITING", "DISPATCHED", "ARRIVED"):
             queue_by_stop.setdefault(p["origin_stop_id"], []).append(p["request_id"])
+            ck = (p["origin_stop_id"], p["dest_stop_id"])
+            corridor_counts[ck] = corridor_counts.get(ck, 0) + 1
+
+    metro_cache: Dict[tuple, Optional[Dict[str, Any]]] = {}
 
     reqs: List[Dict[str, Any]] = []
     for p in raw_reqs:
         oid = p["origin_stop_id"]
+        did = p["dest_stop_id"]
         o_stop = stop_coords.get(oid)
         q_list = queue_by_stop.get(oid, [])
         p["queue_position"] = q_list.index(p["request_id"]) + 1 if p["request_id"] in q_list else 0
@@ -697,6 +711,20 @@ def get_live_snapshot(db_path: str = DEFAULT_DB_PATH) -> Dict[str, Any]:
             p["eta_minutes"] = max(1, int(round((dist_km / 22.0) * 60.0)))
         else:
             p["eta_minutes"] = 2
+
+        if p["status"] in ("WAITING", "DISPATCHED", "ARRIVED"):
+            ck = (oid, did)
+            if ck not in metro_cache:
+                metro_cache[ck] = get_metro_alternative(
+                    origin_stop_id=oid,
+                    dest_stop_id=did,
+                    buses=buses,
+                    routes=routes,
+                    waiting_count_on_corridor=corridor_counts.get(ck, 0),
+                )
+            p["metro_alternative"] = metro_cache[ck]
+        else:
+            p["metro_alternative"] = None
         reqs.append(p)
 
     return {
