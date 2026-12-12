@@ -164,45 +164,6 @@ button {
   font-weight: 600;
 }
 
-.tier-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.tier-card {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 13px 14px;
-  border-radius: 12px;
-  background: var(--subtle);
-  border: 1.5px solid transparent;
-  color: var(--text);
-  text-align: left;
-  transition: all 0.14s ease;
-}
-
-.tier-card.selected {
-  background: #eff6ff;
-  border-color: var(--blue);
-}
-
-.tier-name {
-  font-size: 0.94rem;
-  font-weight: 600;
-}
-
-.tier-tag {
-  font-size: 0.74rem;
-  font-weight: 700;
-  padding: 4px 9px;
-  border-radius: 999px;
-  background: #dbeafe;
-  color: var(--blue);
-}
-
 .login-shell {
   display: flex;
   flex-direction: column;
