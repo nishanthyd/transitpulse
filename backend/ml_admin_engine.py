@@ -100,6 +100,10 @@ class AdminMLEngine:
                 r["route_id"]: json.loads(r["ordered_stop_ids"])
                 for r in conn.execute("SELECT route_id, ordered_stop_ids FROM routes;").fetchall()
             }
+            stop_names_map = {
+                s["stop_id"]: s["name"]
+                for s in conn.execute("SELECT stop_id, name FROM stops;").fetchall()
+            }
             buses = conn.execute("SELECT * FROM buses;").fetchall()
 
             for b in buses:
@@ -151,6 +155,91 @@ class AdminMLEngine:
                         remaining = expected[pos + 1 :]
                     else:
                         remaining = expected[1:]
+
+                    if not remaining and is_rerouted:
+                        # One-time dynamic dispatch completed at final stop: do NOT loop back to index 0
+                        now_iso = datetime.now(timezone.utc).isoformat()
+                        conn.execute(
+                            """
+                            UPDATE passenger_requests
+                            SET status = 'COMPLETED'
+                            WHERE assigned_bus_id = ? AND status IN ('WAITING', 'DISPATCHED');
+                            """,
+                            (b["bus_id"],),
+                        )
+                        conn.execute(
+                            """
+                            UPDATE stops
+                            SET waiting_count = (
+                                SELECT COUNT(*)
+                                FROM passenger_requests pr
+                                WHERE pr.origin_stop_id = stops.stop_id
+                                  AND pr.status IN ('WAITING', 'DISPATCHED')
+                            );
+                            """
+                        )
+
+                        orig_route_id = (
+                            (dispatch_obj.get("old_route_id") if dispatch_obj else None)
+                            or b["assigned_route_id"]
+                        )
+                        restored_full = list(routes_map.get(orig_route_id, [arrived_stop]))
+                        if arrived_stop in restored_full:
+                            a_idx = restored_full.index(arrived_stop)
+                            restored_remaining = restored_full[a_idx + 1 :] + restored_full[:a_idx]
+                        else:
+                            restored_remaining = [s for s in restored_full if s != arrived_stop]
+                        if not restored_remaining:
+                            restored_remaining = [arrived_stop]
+
+                        completed_payload = {
+                            "rec_id": dispatch_obj.get("rec_id") if dispatch_obj else None,
+                            "final_stop_id": arrived_stop,
+                            "final_stop_name": stop_names_map.get(arrived_stop, arrived_stop),
+                            "route_name": b["active_route_name"] or (dispatch_obj.get("new_route_name") if dispatch_obj else ""),
+                            "completed_at": now_iso,
+                        }
+                        conn.execute(
+                            """
+                            UPDATE buses
+                            SET assigned_route_id = ?,
+                                active_route_name = NULL,
+                                stops_json = NULL,
+                                current_stop_index = 0,
+                                dispatch_assignment_json = NULL,
+                                completed_trip_json = ?,
+                                current_stop_id = ?,
+                                next_stop_id = ?,
+                                segment_progress = 0.0,
+                                direction = 'FORWARD',
+                                past_route_stops = ?,
+                                expected_route_stops = ?,
+                                proposed_route_stops = NULL,
+                                status = 'AT_STOP',
+                                last_heartbeat = CURRENT_TIMESTAMP
+                            WHERE bus_id = ?;
+                            """,
+                            (
+                                orig_route_id,
+                                json.dumps(completed_payload),
+                                arrived_stop,
+                                restored_remaining[0],
+                                json.dumps([arrived_stop]),
+                                json.dumps(restored_remaining),
+                                b["bus_id"],
+                            ),
+                        )
+                        conn.execute(
+                            """
+                            UPDATE routes
+                            SET active_bus_count = (
+                                SELECT COUNT(*) FROM buses WHERE assigned_route_id = routes.route_id
+                            )
+                            WHERE route_id IN (?, ?);
+                            """,
+                            (b["assigned_route_id"], orig_route_id),
+                        )
+                        continue
 
                     if not remaining:
                         full = list(base_loop) if base_loop else [arrived_stop]
@@ -841,6 +930,7 @@ class AdminMLEngine:
                         stops_json = ?,
                         current_stop_index = 0,
                         dispatch_assignment_json = ?,
+                        completed_trip_json = NULL,
                         past_route_stops = ?,
                         expected_route_stops = ?,
                         proposed_route_stops = NULL,
@@ -1305,6 +1395,8 @@ class AdminMLEngine:
                 )
                 dispatch_raw = d.get("dispatch_assignment_json")
                 dispatch_obj = json.loads(dispatch_raw) if dispatch_raw else None
+                comp_raw = d.get("completed_trip_json")
+                comp_obj = json.loads(comp_raw) if comp_raw else None
                 stops_raw = d.get("stops_json")
                 explicit_stops = json.loads(stops_raw) if stops_raw else None
                 rt = routes_by_id.get(d["assigned_route_id"], {})
@@ -1320,6 +1412,7 @@ class AdminMLEngine:
                 d["stops"] = bus_stops
                 d["current_stop_index"] = int(d.get("current_stop_index") or 0)
                 d["dispatch_assignment"] = dispatch_obj
+                d["completed_trip"] = comp_obj
                 curr_path = [s for s in [d["current_stop_id"], *d["expected_route_stops"]] if s]
                 d["current_path"] = list(dict.fromkeys(curr_path))
                 d["stop_sequence"] = bus_stops

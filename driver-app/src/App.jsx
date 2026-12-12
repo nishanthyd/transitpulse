@@ -30,6 +30,7 @@ export default function App() {
   const [autoSwitch, setAutoSwitch] = useState(true);
   const [wsLive, setWsLive] = useState(false);
   const [dismissedSig, setDismissedSig] = useState(null);
+  const [dismissedCompletedAt, setDismissedCompletedAt] = useState(null);
 
   const lastHandledRecIdRef = useRef(null);
   const lastApprovedAtRef = useRef(null);
@@ -261,6 +262,11 @@ export default function App() {
 
   const activeSig = `${activeBus.reg_no}|${activeBus.route_id}|${dispatch?.approved_at || ""}|${JSON.stringify(busStops)}`;
   const showDispatchBanner = isRerouted && dismissedSig !== activeSig;
+  const completedTrip = activeBus.completed_trip || null;
+  const showCompletedCard =
+    !isRerouted &&
+    Boolean(completedTrip?.completed_at) &&
+    dismissedCompletedAt !== completedTrip.completed_at;
 
   const displayRouteName =
     activeBus.route_name ||
@@ -383,6 +389,25 @@ export default function App() {
             onClick={() => setDismissedSig(activeSig)}
           >
             Acknowledge / Start Route
+          </button>
+        </div>
+      )}
+
+      {showCompletedCard && (
+        <div className="completed-banner" role="status">
+          <div style={{ display: "flex", alignItems: "center", gap: 10, fontWeight: 700, fontSize: "0.95rem" }}>
+            <Flag size={18} style={{ flexShrink: 0 }} />
+            <span>Trip Completed — Arrived at {completedTrip.final_stop_name}</span>
+          </div>
+          <div style={{ fontSize: "0.82rem", opacity: 0.9 }}>
+            Special dispatch finished. Resumed regular route {activeBus.route_code}.
+          </div>
+          <button
+            type="button"
+            className="completed-ok-btn"
+            onClick={() => setDismissedCompletedAt(completedTrip.completed_at)}
+          >
+            OK
           </button>
         </div>
       )}

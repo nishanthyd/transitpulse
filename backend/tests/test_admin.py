@@ -134,7 +134,7 @@ def test_bus_101_dynamic_reroute_via_majestic_persists():
     assert "STP_MAJ" in da["newly_added_stops"]
     assert da["passenger_breakdown"]["senior"] == 1
 
-    # Advance bus movement several ticks and verify it stays on the dynamic stops without reverting
+    # Advance bus movement several ticks: reaches STP_MAJ (index 0 -> 1) and stays REROUTED
     for _ in range(5):
         admin_engine.advance_buses_step(step_progress=0.4)
 
@@ -143,6 +143,29 @@ def test_bus_101_dynamic_reroute_via_majestic_persists():
     assert bus_101_t["status"] == "REROUTED"
     assert bus_101_t["route_id"] == "DYNAMIC"
     assert bus_101_t["stops"] == ["STP_MAJ", "STP_SLK"]
+    assert bus_101_t["current_stop_index"] == 1
+    assert bus_101_t["next_stop_id"] == "STP_SLK"
     assert bus_101_t["dispatch_assignment"]["rec_id"] == rec["rec_id"]
+
+    # Advance to final stop STP_SLK -> one-time trip completes without looping back to STP_MAJ
+    for _ in range(3):
+        admin_engine.advance_buses_step(step_progress=0.4)
+
+    live_done = client.get("/api/live-state").json()
+    bus_101_done = next(b for b in live_done["buses"] if b["bus_id"] == "BUS_101")
+    assert bus_101_done["dispatch_assignment"] is None
+    assert bus_101_done["route_id"] == "RT_201R"
+    assert bus_101_done["status"] != "REROUTED"
+    assert bus_101_done["completed_trip"]["final_stop_id"] == "STP_SLK"
+    assert live_done["metrics"]["total_waiting"] == 0
+
+    # Advancing further ticks follows RT_201R and never loops back to STP_MAJ
+    for _ in range(4):
+        admin_engine.advance_buses_step(step_progress=0.4)
+    bus_101_later = next(
+        b for b in client.get("/api/live-state").json()["buses"] if b["bus_id"] == "BUS_101"
+    )
+    assert bus_101_later["route_id"] == "RT_201R"
+    assert "STP_MAJ" not in bus_101_later["stops"]
 
     client.post("/api/demo/reset")

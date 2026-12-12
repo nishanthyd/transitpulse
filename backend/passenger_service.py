@@ -498,6 +498,8 @@ def get_live_snapshot(db_path: str = DEFAULT_DB_PATH) -> Dict[str, Any]:
             )
             dispatch_raw = b.get("dispatch_assignment_json")
             dispatch_obj = json.loads(dispatch_raw) if dispatch_raw else None
+            comp_raw = b.get("completed_trip_json")
+            comp_obj = json.loads(comp_raw) if comp_raw else None
             stops_raw = b.get("stops_json")
             explicit_stops = json.loads(stops_raw) if stops_raw else None
             rt = routes_map.get(b["assigned_route_id"], {})
@@ -513,6 +515,7 @@ def get_live_snapshot(db_path: str = DEFAULT_DB_PATH) -> Dict[str, Any]:
             b["stops"] = bus_stops
             b["current_stop_index"] = int(b.get("current_stop_index") or 0)
             b["dispatch_assignment"] = dispatch_obj
+            b["completed_trip"] = comp_obj
             curr_path = [s for s in [b["current_stop_id"], *b["expected_route_stops"]] if s]
             b["current_path"] = list(dict.fromkeys(curr_path))
             b["stop_sequence"] = bus_stops

@@ -96,6 +96,7 @@ def init_db(db_path: str = DEFAULT_DB_PATH, reset: bool = True) -> None:
                 current_stop_index INTEGER DEFAULT 0,
                 active_route_name TEXT,
                 dispatch_assignment_json TEXT,
+                completed_trip_json TEXT,
                 status TEXT DEFAULT 'IN_TRANSIT' CHECK (status IN ('IN_TRANSIT', 'AT_STOP', 'REROUTED', 'SHORT_TURN')),
                 last_heartbeat TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
@@ -197,6 +198,7 @@ def ensure_bus_columns(conn: sqlite3.Connection) -> None:
         ("current_stop_index", "INTEGER DEFAULT 0"),
         ("active_route_name", "TEXT"),
         ("dispatch_assignment_json", "TEXT"),
+        ("completed_trip_json", "TEXT"),
     ]
     for col, col_def in additions:
         if col not in existing:

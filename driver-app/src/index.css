@@ -312,3 +312,26 @@ body {
   background: #fef3c7;
   color: #92400e;
 }
+
+.completed-banner {
+  background: #0f172a;
+  color: #ffffff;
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  padding: 14px 17px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.completed-ok-btn {
+  align-self: flex-start;
+  border: none;
+  background: #10b981;
+  color: #ffffff;
+  border-radius: 9px;
+  padding: 6px 14px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
