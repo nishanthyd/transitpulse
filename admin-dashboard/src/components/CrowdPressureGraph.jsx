@@ -823,48 +823,6 @@ export default function CrowdPressureGraph({
             </div>
           )}
         </div>
-
-        {/* Simple 3-Line Route Strip for Selected Bus */}
-        {selectedBus && (
-          <div className="route-strip">
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 2, gap: 8, flexWrap: "wrap" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                <strong>
-                  Bus {selectedBus.reg_no} •{" "}
-                  {selectedBus.route_name ||
-                    `Route ${routeCodeById[selectedBus.assigned_route_id] || selectedBus.assigned_route_id}`}
-                </strong>
-                {(selectedBus.dispatch_assignment ||
-                  selectedBus.status === "REROUTED" ||
-                  selectedBus.status === "SHORT_TURN") && (
-                  <span className="pill pill-green">Rerouted</span>
-                )}
-              </div>
-              <span style={{ color: "var(--muted)", fontSize: "0.78rem" }}>
-                {selectedBus.free_seats} seats open
-              </span>
-            </div>
-            <div>
-              <span style={{ color: "var(--muted)", fontWeight: 600 }}>Visited: </span>
-              {selectedBus.past_route_stops.map((id) => stopMap[id]?.name || id).join(" → ")}
-            </div>
-            <div>
-              <span style={{ color: "var(--muted)", fontWeight: 600 }}>Current Path: </span>
-              {(selectedBus.dispatch_assignment && selectedBus.stops
-                ? selectedBus.stops
-                : selectedBus.current_path || selectedBus.expected_route_stops
-              )
-                .map((id) => stopMap[id]?.name || id)
-                .join(" → ")}
-            </div>
-            {selectedBus.proposed_route_stops && (
-              <div>
-                <span style={{ color: "var(--emerald)", fontWeight: 600 }}>New Path if Approved: </span>
-                {selectedBus.proposed_route_stops.map((id) => stopMap[id]?.name || id).join(" → ")}
-              </div>
-            )}
-          </div>
-        )}
       </div>
 
       {/* Floating Right-Hand Drawer */}

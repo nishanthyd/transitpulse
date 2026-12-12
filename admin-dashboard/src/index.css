@@ -513,16 +513,6 @@ button {
   box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.28);
 }
 
-.route-strip {
-  padding: 14px 20px;
-  border-top: 1px solid var(--border);
-  background: var(--surface);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 0.83rem;
-}
-
 @keyframes pulseRing {
   0% {
     transform: scale(1);
