@@ -1,3 +1,25 @@
+import { stopName } from "./i18n.js";
+
+export const STOP_ROUTES_META = {
+  STP_BSG: ["335-E", "V-500C", "G-4"],
+  STP_JYN: ["201-R", "G-4"],
+  STP_BSK: ["201-R", "V-500C", "600-F", "G-4"],
+  STP_SLK: ["500-D", "V-500C", "600-F"],
+  STP_KRM: ["201-R", "500-D"],
+  STP_MAJ: ["335-E", "210-N", "KIA-9"],
+  STP_IND: ["201-R", "500-D", "335-E", "MF-5"],
+  STP_MRT: ["500-D", "335-E", "V-500C", "MF-5"],
+  STP_YPR: ["401-K"],
+  STP_HBL: ["KIA-9", "401-K"],
+  STP_MGR: ["G-4"],
+  STP_SHV: ["210-N"],
+  STP_VJN: ["210-N", "401-K"],
+  STP_KNG: ["210-N", "401-K"],
+  STP_KRP: ["KIA-9", "MF-5"],
+  STP_WFD: ["KIA-9", "MF-5"],
+  STP_ECY: ["600-F"],
+};
+
 export const FALLBACK_STOPS = [
   { stop_id: "STP_BSG", name: "Basavanagudi", area: "South Bengaluru", lat: 12.9406, lon: 77.5738, waiting_count: 0 },
   { stop_id: "STP_JYN", name: "Jayanagar 4th Block", area: "South Bengaluru", lat: 12.9295, lon: 77.5838, waiting_count: 0 },
@@ -16,7 +38,23 @@ export const FALLBACK_STOPS = [
   { stop_id: "STP_KRP", name: "KR Puram", area: "East Bengaluru", lat: 12.9999, lon: 77.6776, waiting_count: 0 },
   { stop_id: "STP_WFD", name: "Whitefield ITPL", area: "Far East Bengaluru", lat: 12.9852, lon: 77.7365, waiting_count: 0 },
   { stop_id: "STP_ECY", name: "Electronic City", area: "South-East Bengaluru", lat: 12.8452, lon: 77.6602, waiting_count: 0 },
-];
+].map((s) => ({
+  ...s,
+  name_en: s.name,
+  name_kn: stopName(s.name, "kn"),
+  routes: STOP_ROUTES_META[s.stop_id] || [],
+}));
+
+export function enrichBusStop(stop) {
+  const nameEn = stop.name_en || stop.name || stop.stop_id;
+  return {
+    ...stop,
+    id: stop.stop_id,
+    name_en: nameEn,
+    name_kn: stop.name_kn || stopName(stop.name, "kn") || stopName(stop.stop_id, "kn"),
+    routes: stop.routes || STOP_ROUTES_META[stop.stop_id] || [],
+  };
+}
 
 export const GREEN_LINE_STATIONS = [
   { name: "Nagasandra", line: "Green", lat: 13.048, lon: 77.5001, interchange: false },
@@ -36,7 +74,11 @@ export const GREEN_LINE_STATIONS = [
   { name: "Yelachenahalli", line: "Green", lat: 12.896, lon: 77.5702, interchange: false },
   { name: "Konanakunte Cross", line: "Green", lat: 12.8848, lon: 77.5625, interchange: false },
   { name: "Silk Institute", line: "Green", lat: 12.8617, lon: 77.5446, interchange: false },
-];
+].map((st) => ({
+  ...st,
+  name_en: st.name,
+  name_kn: stopName(st.name, "kn"),
+}));
 
 export const PURPLE_LINE_STATIONS = [
   { name: "Challaghatta", line: "Purple", lat: 12.9056, lon: 77.4545, interchange: false },
@@ -52,7 +94,39 @@ export const PURPLE_LINE_STATIONS = [
   { name: "Baiyappanahalli", line: "Purple", lat: 12.9907, lon: 77.6524, interchange: false },
   { name: "KR Pura", line: "Purple", lat: 12.9999, lon: 77.6776, interchange: false },
   { name: "Whitefield (Kadugodi)", line: "Purple", lat: 12.9956, lon: 77.7574, interchange: false },
-];
+].map((st) => ({
+  ...st,
+  name_en: st.name,
+  name_kn: stopName(st.name, "kn"),
+}));
+
+export function getUniqueMetroItems(catalog) {
+  const greenList = catalog?.green_line || GREEN_LINE_STATIONS;
+  const purpleList = catalog?.purple_line || PURPLE_LINE_STATIONS;
+  const byName = new Map();
+
+  for (const st of [...greenList, ...purpleList]) {
+    const key = st.name;
+    const lineName = st.line === "Purple" ? "Purple Line" : "Green Line";
+    if (!byName.has(key)) {
+      byName.set(key, {
+        id: key,
+        name: key,
+        name_en: st.name_en || key,
+        name_kn: st.name_kn || stopName(key, "kn"),
+        lines: [lineName],
+        interchange: Boolean(st.interchange),
+      });
+    } else {
+      const existing = byName.get(key);
+      if (!existing.lines.includes(lineName)) {
+        existing.lines.push(lineName);
+      }
+      if (st.interchange) existing.interchange = true;
+    }
+  }
+  return Array.from(byName.values());
+}
 
 export const STOP_TO_METRO = {
   STP_MAJ: { station: "Majestic", lines: ["Purple Line", "Green Line"] },
@@ -74,6 +148,16 @@ const LINE_NAMES = {
   "Purple Line": PURPLE_LINE_STATIONS.map((s) => s.name),
 };
 
+function resolveLocalMetroMeta(stopOrStation) {
+  if (!stopOrStation) return null;
+  if (STOP_TO_METRO[stopOrStation]) return STOP_TO_METRO[stopOrStation];
+  const lines = [];
+  if (LINE_NAMES["Green Line"].includes(stopOrStation)) lines.push("Green Line");
+  if (LINE_NAMES["Purple Line"].includes(stopOrStation)) lines.push("Purple Line");
+  if (lines.length > 0) return { station: stopOrStation, lines };
+  return null;
+}
+
 function sliceLine(lineName, fromSt, toSt) {
   const arr = LINE_NAMES[lineName] || [];
   const i1 = arr.indexOf(fromSt);
@@ -91,9 +175,9 @@ function calcFare(hops) {
   return 60;
 }
 
-export function computeLocalMetroFallback(originStopId, destStopId) {
-  const o = STOP_TO_METRO[originStopId];
-  const d = STOP_TO_METRO[destStopId];
+export function computeLocalMetroFallback(originStopOrStation, destStopOrStation) {
+  const o = resolveLocalMetroMeta(originStopOrStation);
+  const d = resolveLocalMetroMeta(destStopOrStation);
   if (!o || !d || o.station === d.station) return null;
 
   const shared = o.lines.find((ln) => d.lines.includes(ln));
@@ -137,4 +221,35 @@ export function computeLocalMetroFallback(originStopId, destStopId) {
     fare: calcFare(hops),
     crowded: false,
   };
+}
+
+export function filterBilingualPlaces(items, query, { excludeId = null, maxOnEmpty = 8 } = {}) {
+  const pool = (items || []).filter((item) => item && item.id !== excludeId);
+  const q = String(query || "").trim().toLowerCase();
+  if (!q) {
+    return pool.slice(0, maxOnEmpty);
+  }
+
+  const prefixMatches = [];
+  const substringMatches = [];
+  for (const item of pool) {
+    const en = String(item.name_en || item.name || "").toLowerCase();
+    const kn = String(item.name_kn || "").toLowerCase();
+    const area = String(item.area || "").toLowerCase();
+    const routesStr = Array.isArray(item.routes) ? item.routes.join(" ").toLowerCase() : "";
+    const linesStr = Array.isArray(item.lines) ? item.lines.join(" ").toLowerCase() : "";
+
+    if (en.startsWith(q) || kn.startsWith(q)) {
+      prefixMatches.push(item);
+    } else if (
+      en.includes(q) ||
+      kn.includes(q) ||
+      area.includes(q) ||
+      routesStr.includes(q) ||
+      linesStr.includes(q)
+    ) {
+      substringMatches.push(item);
+    }
+  }
+  return [...prefixMatches, ...substringMatches];
 }

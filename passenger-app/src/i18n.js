@@ -97,6 +97,12 @@ export const TRANSLATIONS = {
     themeDark: "Dark",
     allMetroStations: "All Green & Purple Line Stations",
     interchangeTag: "Interchange",
+    searchStopPlaceholder: "Type stop name (English / ಕನ್ನಡ)...",
+    searchStationPlaceholder: "Type station (English / ಕನ್ನಡ)...",
+    noMatchingStops: "No matching stops or stations",
+    popularStopsHint: "Popular stops",
+    popularStationsHint: "Metro stations",
+    clearInput: "Clear",
   },
   kn: {
     brandTitle: "BMTC ಬಸ್ ವಿನಂತಿ",
@@ -194,6 +200,12 @@ export const TRANSLATIONS = {
     themeDark: "ಕತ್ತಲೆ",
     allMetroStations: "ಎಲ್ಲಾ ಹಸಿರು ಮತ್ತು ನೇರಳೆ ಮೆಟ್ರೋ ನಿಲ್ದಾಣಗಳು",
     interchangeTag: "ಬದಲಾವಣೆ",
+    searchStopPlaceholder: "ನಿಲ್ದಾಣ ಹುಡುಕಿ (ಕನ್ನಡ / English)...",
+    searchStationPlaceholder: "ಮೆಟ್ರೋ ನಿಲ್ದಾಣ ಹುಡುಕಿ (ಕನ್ನಡ / English)...",
+    noMatchingStops: "ಹೊಂದಾಣಿಕೆಯ ನಿಲ್ದಾಣಗಳು ಕಂಡುಬಂದಿಲ್ಲ",
+    popularStopsHint: "ಪ್ರಮುಖ ನಿಲ್ದಾಣಗಳು",
+    popularStationsHint: "ಮೆಟ್ರೋ ನಿಲ್ದಾಣಗಳು",
+    clearInput: "ತೆರವುಗೊಳಿಸಿ",
   },
 };
 

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowUpDown,
@@ -20,9 +20,12 @@ import {
   LANG_STORAGE_KEY,
   TRANSLATIONS,
 } from "./i18n.js";
+import StopAutocomplete from "./StopAutocomplete.jsx";
 import {
   computeLocalMetroFallback,
+  enrichBusStop,
   FALLBACK_STOPS,
+  getUniqueMetroItems,
   GREEN_LINE_STATIONS,
   PURPLE_LINE_STATIONS,
 } from "./transitFallbackData.js";
@@ -487,6 +490,27 @@ export default function App() {
     }
   };
 
+  const handleMetroStationChange = (nextBoard, nextExit) => {
+    const resolved = computeLocalMetroFallback(nextBoard, nextExit);
+    if (!resolved) return;
+    setMetroPageData(resolved);
+    setMetroToast(null);
+    passengerApi
+      .checkMetro(nextBoard, nextExit, true)
+      .then((res) => {
+        if (res?.metro_alternative) {
+          setMetroPageData((prev) =>
+            prev &&
+            prev.board_station === res.metro_alternative.board_station &&
+            prev.exit_station === res.metro_alternative.exit_station
+              ? res.metro_alternative
+              : prev
+          );
+        }
+      })
+      .catch(() => {});
+  };
+
   const handleOriginChange = (newOrigin) => {
     setOriginStopId(newOrigin);
     setRequestMode("MANUAL_SELECT");
@@ -682,7 +706,8 @@ export default function App() {
   };
 
   const showLoginScreen = !user || editingProfile;
-  const destOptions = stops.filter((s) => s.stop_id !== originStopId);
+  const busStopItems = useMemo(() => stops.map(enrichBusStop), [stops]);
+  const metroStationItems = useMemo(() => getUniqueMetroItems(metroCatalog), [metroCatalog]);
   const targetOrigin = activeStatus?.origin_stop_id || originStopId;
   const targetDest = activeStatus?.dest_stop_id || destStopId;
   const localMetroFallback = computeLocalMetroFallback(targetOrigin, targetDest);
@@ -837,6 +862,48 @@ export default function App() {
           </div>
 
           <div className="metro-summary-card">
+            <div className="metro-picker-grid">
+              <div>
+                <label className="field-label">{t("fromLabel")}</label>
+                <StopAutocomplete
+                  items={metroStationItems}
+                  valueId={metroPageData.board_station}
+                  excludeId={metroPageData.exit_station}
+                  onSelect={(stationName) =>
+                    handleMetroStationChange(stationName, metroPageData.exit_station)
+                  }
+                  lang={lang}
+                  placeholder={t("searchStationPlaceholder")}
+                  ariaLabel={t("searchStationPlaceholder")}
+                  emptyHint={t("popularStationsHint")}
+                  noResultsText={t("noMatchingStops")}
+                  clearLabel={t("clearInput")}
+                  mode="metro"
+                  t={t}
+                />
+              </div>
+
+              <div>
+                <label className="field-label">{t("toLabel")}</label>
+                <StopAutocomplete
+                  items={metroStationItems}
+                  valueId={metroPageData.exit_station}
+                  excludeId={metroPageData.board_station}
+                  onSelect={(stationName) =>
+                    handleMetroStationChange(metroPageData.board_station, stationName)
+                  }
+                  lang={lang}
+                  placeholder={t("searchStationPlaceholder")}
+                  ariaLabel={t("searchStationPlaceholder")}
+                  emptyHint={t("popularStationsHint")}
+                  noResultsText={t("noMatchingStops")}
+                  clearLabel={t("clearInput")}
+                  mode="metro"
+                  t={t}
+                />
+              </div>
+            </div>
+
             <div className="metro-summary-route">
               {formatStopName(metroPageData.board_station, lang)} →{" "}
               {formatStopName(metroPageData.exit_station, lang)}
@@ -1150,18 +1217,21 @@ export default function App() {
         <form className="card" onSubmit={handleRequestBus}>
           <div>
             <label className="field-label">{t("fromLabel")}</label>
-            <select
-              className="select-input"
-              value={originStopId}
-              onChange={(e) => handleOriginChange(e.target.value)}
-              aria-label={t("selectPickupStop")}
-            >
-              {stops.map((s) => (
-                <option key={s.stop_id} value={s.stop_id}>
-                  {formatStopName(s.name, lang)} ({s.waiting_count} {t("waitingCountWord")})
-                </option>
-              ))}
-            </select>
+            <StopAutocomplete
+              items={busStopItems}
+              valueId={originStopId}
+              excludeId={destStopId}
+              onSelect={(sid) => handleOriginChange(sid)}
+              lang={lang}
+              placeholder={t("searchStopPlaceholder")}
+              ariaLabel={t("selectPickupStop")}
+              emptyHint={t("popularStopsHint")}
+              noResultsText={t("noMatchingStops")}
+              clearLabel={t("clearInput")}
+              waitingWord={t("waitingCountWord")}
+              mode="bus"
+              t={t}
+            />
             <button
               type="button"
               className="gps-btn"
@@ -1189,18 +1259,21 @@ export default function App() {
 
           <div>
             <label className="field-label">{t("toLabel")}</label>
-            <select
-              className="select-input"
-              value={destStopId}
-              onChange={(e) => setDestStopId(e.target.value)}
-              aria-label={t("selectDestination")}
-            >
-              {destOptions.map((s) => (
-                <option key={s.stop_id} value={s.stop_id}>
-                  {formatStopName(s.name, lang)}
-                </option>
-              ))}
-            </select>
+            <StopAutocomplete
+              items={busStopItems}
+              valueId={destStopId}
+              excludeId={originStopId}
+              onSelect={(sid) => setDestStopId(sid)}
+              lang={lang}
+              placeholder={t("searchStopPlaceholder")}
+              ariaLabel={t("selectDestination")}
+              emptyHint={t("popularStopsHint")}
+              noResultsText={t("noMatchingStops")}
+              clearLabel={t("clearInput")}
+              waitingWord={t("waitingCountWord")}
+              mode="bus"
+              t={t}
+            />
           </div>
 
           <button type="submit" className="cta-btn" disabled={loading || stops.length < 2}>
