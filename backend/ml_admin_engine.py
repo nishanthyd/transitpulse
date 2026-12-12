@@ -107,10 +107,15 @@ class AdminMLEngine:
                 past: List[str] = json.loads(b["past_route_stops"])
                 dispatch_raw = b["dispatch_assignment_json"]
                 dispatch_obj = json.loads(dispatch_raw) if dispatch_raw else None
+                stops_raw = b["stops_json"]
                 base_loop = (
-                    list(dispatch_obj["updated_stops"])
-                    if dispatch_obj and dispatch_obj.get("updated_stops")
-                    else routes_map.get(b["assigned_route_id"], [])
+                    list(json.loads(stops_raw))
+                    if stops_raw
+                    else (
+                        list(dispatch_obj["updated_stops"])
+                        if dispatch_obj and dispatch_obj.get("updated_stops")
+                        else routes_map.get(b["assigned_route_id"], [])
+                    )
                 )
 
                 if not expected:
@@ -132,6 +137,7 @@ class AdminMLEngine:
                 is_rerouted = bool(dispatch_obj) or b["status"] in ("REROUTED", "SHORT_TURN")
                 status = (b["status"] if b["status"] in ("REROUTED", "SHORT_TURN") else "REROUTED") if is_rerouted else "IN_TRANSIT"
 
+                curr_idx = int(b["current_stop_index"] or 0)
                 if prog >= 1.0:
                     prog = 0.0
                     arrived_stop = next_id
@@ -158,6 +164,8 @@ class AdminMLEngine:
                     curr_id = arrived_stop
                     next_id = remaining[0]
                     expected = remaining
+                    if base_loop and next_id in base_loop:
+                        curr_idx = base_loop.index(next_id)
                     if not is_rerouted:
                         status = "AT_STOP"
                 else:
@@ -168,6 +176,7 @@ class AdminMLEngine:
                     UPDATE buses
                     SET current_stop_id = ?,
                         next_stop_id = ?,
+                        current_stop_index = ?,
                         segment_progress = ?,
                         direction = ?,
                         past_route_stops = ?,
@@ -179,6 +188,7 @@ class AdminMLEngine:
                     (
                         curr_id,
                         next_id,
+                        curr_idx,
                         round(prog, 3),
                         new_dir,
                         json.dumps(past),
@@ -469,7 +479,7 @@ class AdminMLEngine:
             """
             SELECT priority_type, wait_seconds
             FROM passenger_requests
-            WHERE origin_stop_id = ? AND dest_stop_id = ? AND status = 'WAITING';
+            WHERE origin_stop_id = ? AND dest_stop_id = ? AND status IN ('WAITING', 'DISPATCHED');
             """,
             (origin_stop_id, dest_stop_id),
         ).fetchall()
@@ -748,48 +758,39 @@ class AdminMLEngine:
                 )
                 dest_stop_id = rec["corridor_dest_id"] or proposed_stops[-1]
 
-                # Preserve bus's current stop as anchor, followed by the proposed/corridor stop sequence
-                raw_updated = [curr_stop, *proposed_stops]
-                if origin_stop_id and origin_stop_id not in raw_updated:
-                    raw_updated.append(origin_stop_id)
-                if dest_stop_id and dest_stop_id not in raw_updated:
-                    raw_updated.append(dest_stop_id)
-                updated_stops: List[str] = []
-                for sid in raw_updated:
-                    if sid and sid not in updated_stops:
-                        updated_stops.append(sid)
+                # Exact ordered dynamic stop list starting at origin_stop_id -> ... -> dest_stop_id
+                if origin_stop_id in proposed_stops:
+                    start_i = proposed_stops.index(origin_stop_id)
+                    corridor_slice = proposed_stops[start_i:]
+                else:
+                    corridor_slice = [origin_stop_id, dest_stop_id]
+                if dest_stop_id and dest_stop_id not in corridor_slice:
+                    corridor_slice.append(dest_stop_id)
+                bus_stops: List[str] = []
+                for sid in corridor_slice:
+                    if sid and sid not in bus_stops:
+                        bus_stops.append(sid)
+                if not bus_stops:
+                    bus_stops = [origin_stop_id, dest_stop_id]
 
-                expected_stops = (
-                    [s for s in updated_stops[1:]]
-                    if updated_stops and updated_stops[0] == curr_stop and len(updated_stops) > 1
-                    else list(updated_stops)
-                )
-                if not expected_stops:
-                    expected_stops = list(updated_stops)
-                next_stop = expected_stops[0] if expected_stops else curr_stop
-
+                next_stop = bus_stops[0]
                 orig_route_stops = json.loads(from_route["ordered_stop_ids"]) if from_route else []
-                newly_added_stops = [s for s in expected_stops if s not in orig_route_stops]
+                newly_added_stops = [s for s in bus_stops if s not in orig_route_stops]
                 if origin_stop_id and origin_stop_id not in orig_route_stops and origin_stop_id not in newly_added_stops:
                     newly_added_stops.insert(0, origin_stop_id)
 
                 origin_name = stop_names.get(origin_stop_id, origin_stop_id)
                 dest_name = stop_names.get(dest_stop_id, dest_stop_id)
-                to_code = to_route["route_code"] if to_route else rec["to_route_id"]
-                new_route_name = (
-                    f"{to_code} (Rerouted via {origin_name})"
-                    if origin_name
-                    else (to_route["route_name"] if to_route else rec["to_route_id"])
-                )
+                new_route_name = f"Special: {origin_name} → {dest_name}"
 
-                # Link waiting riders on this approved corridor to the dispatched bus
+                # Mark matching waiting riders on this approved corridor as DISPATCHED to this bus
                 pax_rows = []
                 if origin_stop_id and dest_stop_id:
                     conn.execute(
                         """
                         UPDATE passenger_requests
-                        SET assigned_bus_id = ?
-                        WHERE origin_stop_id = ? AND dest_stop_id = ? AND status = 'WAITING';
+                        SET status = 'DISPATCHED', assigned_bus_id = ?
+                        WHERE origin_stop_id = ? AND dest_stop_id = ? AND status IN ('WAITING', 'DISPATCHED');
                         """,
                         (rec["bus_id"], origin_stop_id, dest_stop_id),
                     )
@@ -797,7 +798,7 @@ class AdminMLEngine:
                         """
                         SELECT priority_type
                         FROM passenger_requests
-                        WHERE origin_stop_id = ? AND dest_stop_id = ? AND status = 'WAITING';
+                        WHERE origin_stop_id = ? AND dest_stop_id = ? AND status IN ('WAITING', 'DISPATCHED');
                         """,
                         (origin_stop_id, dest_stop_id),
                     ).fetchall()
@@ -811,11 +812,13 @@ class AdminMLEngine:
                     "reg_no": bus_row["reg_no"] if bus_row else rec["bus_id"],
                     "old_route_id": rec["from_route_id"],
                     "old_route_code": from_route["route_code"] if from_route else rec["from_route_id"],
-                    "new_route_id": rec["to_route_id"],
-                    "new_route_code": to_code,
+                    "new_route_id": "DYNAMIC",
+                    "new_route_code": "DYNAMIC",
                     "new_route_name": new_route_name,
-                    "updated_stops": updated_stops,
-                    "expected_stops": expected_stops,
+                    "origin_stop_id": origin_stop_id,
+                    "dest_stop_id": dest_stop_id,
+                    "updated_stops": bus_stops,
+                    "expected_stops": bus_stops,
                     "newly_added_stops": newly_added_stops,
                     "pickup_stop_id": origin_stop_id,
                     "pickup_stop_name": origin_name,
@@ -835,6 +838,8 @@ class AdminMLEngine:
                     UPDATE buses
                     SET assigned_route_id = ?,
                         active_route_name = ?,
+                        stops_json = ?,
+                        current_stop_index = 0,
                         dispatch_assignment_json = ?,
                         past_route_stops = ?,
                         expected_route_stops = ?,
@@ -849,9 +854,10 @@ class AdminMLEngine:
                     (
                         rec["to_route_id"],
                         new_route_name,
+                        json.dumps(bus_stops),
                         json.dumps(dispatch_assignment),
                         json.dumps([curr_stop]),
-                        json.dumps(expected_stops),
+                        json.dumps(bus_stops),
                         curr_stop,
                         next_stop,
                         new_status,
@@ -1245,7 +1251,7 @@ class AdminMLEngine:
                        COALESCE(AVG(pr.wait_seconds), 0.0) AS avg_wait_sec
                 FROM stops s
                 LEFT JOIN passenger_requests pr
-                    ON pr.origin_stop_id = s.stop_id AND pr.status = 'WAITING'
+                    ON pr.origin_stop_id = s.stop_id AND pr.status IN ('WAITING', 'DISPATCHED')
                 GROUP BY s.stop_id
                 ORDER BY urgency_score DESC, s.waiting_count DESC;
                 """
@@ -1299,22 +1305,28 @@ class AdminMLEngine:
                 )
                 dispatch_raw = d.get("dispatch_assignment_json")
                 dispatch_obj = json.loads(dispatch_raw) if dispatch_raw else None
+                stops_raw = d.get("stops_json")
+                explicit_stops = json.loads(stops_raw) if stops_raw else None
                 rt = routes_by_id.get(d["assigned_route_id"], {})
-                d["route_id"] = d["assigned_route_id"]
-                d["route_code"] = rt.get("route_code", d["assigned_route_id"])
+                is_dynamic = bool(dispatch_obj or explicit_stops)
+                bus_stops = (
+                    explicit_stops
+                    or (dispatch_obj.get("updated_stops") if dispatch_obj else None)
+                    or list(rt.get("ordered_stop_ids") or d["expected_route_stops"])
+                )
+                d["route_id"] = "DYNAMIC" if is_dynamic else d["assigned_route_id"]
+                d["route_code"] = "DYNAMIC" if is_dynamic else rt.get("route_code", d["assigned_route_id"])
                 d["route_name"] = d.get("active_route_name") or rt.get("route_name", d["assigned_route_id"])
+                d["stops"] = bus_stops
+                d["current_stop_index"] = int(d.get("current_stop_index") or 0)
                 d["dispatch_assignment"] = dispatch_obj
                 curr_path = [s for s in [d["current_stop_id"], *d["expected_route_stops"]] if s]
                 d["current_path"] = list(dict.fromkeys(curr_path))
-                d["stop_sequence"] = (
-                    dispatch_obj.get("updated_stops", d["expected_route_stops"])
-                    if dispatch_obj
-                    else d["expected_route_stops"]
-                )
+                d["stop_sequence"] = bus_stops
                 d["destination_stop_id"] = (
-                    d["expected_route_stops"][-1]
-                    if d["expected_route_stops"]
-                    else d["next_stop_id"]
+                    bus_stops[-1]
+                    if is_dynamic and bus_stops
+                    else (d["expected_route_stops"][-1] if d["expected_route_stops"] else d["next_stop_id"])
                 )
                 d["free_seats"] = max(0, int(d["capacity"]) - int(d["sensor_occupancy"]))
                 d["discrepancy"] = int(d["sensor_occupancy"]) - int(d["ticket_occupancy"])
@@ -1396,7 +1408,7 @@ class AdminMLEngine:
 
             # KPIs
             waiting_rows = conn.execute(
-                "SELECT priority_type, wait_seconds FROM passenger_requests WHERE status = 'WAITING';"
+                "SELECT priority_type, wait_seconds FROM passenger_requests WHERE status IN ('WAITING', 'DISPATCHED');"
             ).fetchall()
             total_waiting = len(waiting_rows)
             priority_waiting = sum(1 for w in waiting_rows if w["priority_type"] in ("SENIOR", "STUDENT"))

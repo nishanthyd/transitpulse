@@ -65,7 +65,7 @@ def tick_waiting_queues(db_path: str = DEFAULT_DB_PATH) -> None:
             UPDATE passenger_requests
             SET wait_seconds = wait_seconds + 1,
                 priority_score = ROUND(priority_weight * ((wait_seconds + 1) / 60.0), 4)
-            WHERE status = 'WAITING';
+            WHERE status IN ('WAITING', 'DISPATCHED');
             """
         )
         conn.execute(
@@ -74,7 +74,7 @@ def tick_waiting_queues(db_path: str = DEFAULT_DB_PATH) -> None:
             SET waiting_count = (
                 SELECT COUNT(*)
                 FROM passenger_requests pr
-                WHERE pr.origin_stop_id = stops.stop_id AND pr.status = 'WAITING'
+                WHERE pr.origin_stop_id = stops.stop_id AND pr.status IN ('WAITING', 'DISPATCHED')
             );
             """
         )
@@ -111,7 +111,7 @@ def list_stops_with_urgency(db_path: str = DEFAULT_DB_PATH) -> List[Dict[str, An
                 COALESCE(SUM(CASE WHEN pr.priority_type = 'STUDENT' THEN 1 ELSE 0 END), 0) AS student_waiting
             FROM stops s
             LEFT JOIN passenger_requests pr
-                ON pr.origin_stop_id = s.stop_id AND pr.status = 'WAITING'
+                ON pr.origin_stop_id = s.stop_id AND pr.status IN ('WAITING', 'DISPATCHED')
             GROUP BY s.stop_id
             ORDER BY stop_urgency_score DESC, weight_sum DESC, s.waiting_count DESC, s.name ASC;
             """
@@ -209,8 +209,8 @@ def find_best_incoming_bus(
                     "sort_key": (pref_tier, match_tier, full_penalty, eta_min, -avail_seats),
                     "bus_id": b["bus_id"],
                     "reg_no": b["reg_no"],
-                    "route_id": route["route_id"],
-                    "route_code": route["route_code"],
+                    "route_id": "DYNAMIC" if (b.get("dispatch_assignment_json") or b.get("stops_json")) else route["route_id"],
+                    "route_code": "DYNAMIC" if (b.get("dispatch_assignment_json") or b.get("stops_json")) else route["route_code"],
                     "route_name": b.get("active_route_name") or route["route_name"],
                     "eta_minutes": eta_min,
                     "available_seats": avail_seats,
@@ -299,7 +299,7 @@ def get_passenger_status(request_id: str, db_path: str = DEFAULT_DB_PATH) -> Dic
             """
             SELECT request_id
             FROM passenger_requests
-            WHERE origin_stop_id = ? AND status = 'WAITING'
+            WHERE origin_stop_id = ? AND status IN ('WAITING', 'DISPATCHED')
             ORDER BY priority_weight DESC, requested_at ASC, request_id ASC;
             """,
             (origin_id,),
@@ -367,7 +367,7 @@ def board_passenger(request_id: str, db_path: str = DEFAULT_DB_PATH) -> Dict[str
         if not req:
             raise KeyError(f"Passenger request {request_id} not found.")
         req_dict = dict(req)
-        if req_dict["status"] != "WAITING":
+        if req_dict["status"] not in ("WAITING", "DISPATCHED"):
             return {
                 "message": f"Request {request_id} is already {req_dict['status']}.",
                 "status": req_dict["status"],
@@ -457,7 +457,7 @@ def cancel_passenger(request_id: str, db_path: str = DEFAULT_DB_PATH) -> Dict[st
         if not req:
             raise KeyError(f"Passenger request {request_id} not found.")
         req_dict = dict(req)
-        if req_dict["status"] == "WAITING":
+        if req_dict["status"] in ("WAITING", "DISPATCHED"):
             # Schema CHECK constraint allows ('WAITING', 'BOARDED', 'COMPLETED')
             conn.execute(
                 "UPDATE passenger_requests SET status = 'COMPLETED' WHERE request_id = ?",
@@ -498,22 +498,28 @@ def get_live_snapshot(db_path: str = DEFAULT_DB_PATH) -> Dict[str, Any]:
             )
             dispatch_raw = b.get("dispatch_assignment_json")
             dispatch_obj = json.loads(dispatch_raw) if dispatch_raw else None
+            stops_raw = b.get("stops_json")
+            explicit_stops = json.loads(stops_raw) if stops_raw else None
             rt = routes_map.get(b["assigned_route_id"], {})
-            b["route_id"] = b["assigned_route_id"]
-            b["route_code"] = rt.get("route_code", b["assigned_route_id"])
+            is_dynamic = bool(dispatch_obj or explicit_stops)
+            bus_stops = (
+                explicit_stops
+                or (dispatch_obj.get("updated_stops") if dispatch_obj else None)
+                or list(rt.get("ordered_stop_ids") or b["expected_route_stops"])
+            )
+            b["route_id"] = "DYNAMIC" if is_dynamic else b["assigned_route_id"]
+            b["route_code"] = "DYNAMIC" if is_dynamic else rt.get("route_code", b["assigned_route_id"])
             b["route_name"] = b.get("active_route_name") or rt.get("route_name", b["assigned_route_id"])
+            b["stops"] = bus_stops
+            b["current_stop_index"] = int(b.get("current_stop_index") or 0)
             b["dispatch_assignment"] = dispatch_obj
             curr_path = [s for s in [b["current_stop_id"], *b["expected_route_stops"]] if s]
             b["current_path"] = list(dict.fromkeys(curr_path))
-            b["stop_sequence"] = (
-                dispatch_obj.get("updated_stops", b["expected_route_stops"])
-                if dispatch_obj
-                else b["expected_route_stops"]
-            )
+            b["stop_sequence"] = bus_stops
             b["destination_stop_id"] = (
-                b["expected_route_stops"][-1]
-                if b["expected_route_stops"]
-                else b["next_stop_id"]
+                bus_stops[-1]
+                if is_dynamic and bus_stops
+                else (b["expected_route_stops"][-1] if b["expected_route_stops"] else b["next_stop_id"])
             )
             b["free_seats"] = max(0, int(b["capacity"]) - int(b["sensor_occupancy"]))
         reqs = [
@@ -521,7 +527,7 @@ def get_live_snapshot(db_path: str = DEFAULT_DB_PATH) -> Dict[str, Any]:
             for p in conn.execute(
                 """
                 SELECT * FROM passenger_requests
-                WHERE status = 'WAITING'
+                WHERE status IN ('WAITING', 'DISPATCHED')
                 ORDER BY priority_weight DESC, requested_at ASC, request_id ASC;
                 """
             ).fetchall()

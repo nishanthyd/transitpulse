@@ -32,6 +32,7 @@ export default function App() {
   const [dismissedSig, setDismissedSig] = useState(null);
 
   const lastHandledRecIdRef = useRef(null);
+  const lastApprovedAtRef = useRef(null);
   const prevStatusByBusRef = useRef({});
   const initializedRef = useRef(false);
   const autoSwitchRef = useRef(true);
@@ -53,12 +54,24 @@ export default function App() {
     const nextRecs = [...rawRecs];
 
     const latestAccepted = nextRecs.find((r) => r.admin_decision === "ACCEPTED");
+    const dispatchedWithTime = nextBuses
+      .filter((b) => b.dispatch_assignment?.approved_at)
+      .sort((a, b) =>
+        String(b.dispatch_assignment.approved_at).localeCompare(
+          String(a.dispatch_assignment.approved_at)
+        )
+      );
+    const latestDispatchedBus = dispatchedWithTime[0] || null;
+    const latestApprovedAt = latestDispatchedBus?.dispatch_assignment?.approved_at || null;
 
     // On first snapshot, seed refs without overriding manual selection later
     if (!initializedRef.current) {
       initializedRef.current = true;
       if (latestAccepted?.rec_id) {
         lastHandledRecIdRef.current = latestAccepted.rec_id;
+      }
+      if (latestApprovedAt) {
+        lastApprovedAtRef.current = latestApprovedAt;
       }
       const initStatuses = {};
       for (const b of nextBuses) {
@@ -71,6 +84,7 @@ export default function App() {
       setStops(nextStops);
       setSelectedRegNo((curr) => {
         if (curr && nextBuses.some((b) => b.reg_no === curr)) return curr;
+        if (latestDispatchedBus) return latestDispatchedBus.reg_no;
         if (latestAccepted) {
           const recBus = nextBuses.find((b) => b.bus_id === latestAccepted.bus_id);
           if (recBus) return recBus.reg_no;
@@ -84,9 +98,15 @@ export default function App() {
       return;
     }
 
-    // Only auto-switch once when a brand-new ACCEPTED recommendation or dispatch assignment appears
+    // Auto-switch to the bus with the latest dispatch_assignment.approved_at (or brand-new ACCEPTED rec)
     let targetRegToSwitch = null;
-    if (latestAccepted?.rec_id && latestAccepted.rec_id !== lastHandledRecIdRef.current) {
+    if (latestApprovedAt && latestApprovedAt !== lastApprovedAtRef.current) {
+      lastApprovedAtRef.current = latestApprovedAt;
+      if (latestAccepted?.rec_id) {
+        lastHandledRecIdRef.current = latestAccepted.rec_id;
+      }
+      targetRegToSwitch = latestDispatchedBus.reg_no;
+    } else if (latestAccepted?.rec_id && latestAccepted.rec_id !== lastHandledRecIdRef.current) {
       lastHandledRecIdRef.current = latestAccepted.rec_id;
       const recBus = nextBuses.find((b) => b.bus_id === latestAccepted.bus_id);
       if (recBus) {
@@ -211,16 +231,30 @@ export default function App() {
     );
   }
 
-  const activeRoute = routeMap[activeBus.assigned_route_id];
+  const activeRoute = activeBus.route_id === "DYNAMIC" ? null : routeMap[activeBus.assigned_route_id];
   const dispatch = activeBus.dispatch_assignment || null;
   const newlyAddedSet = new Set(dispatch?.newly_added_stops || []);
-  const visitedIds = activeBus.past_route_stops || [];
-  const expectedIds = activeBus.expected_route_stops || [];
-  const nextStopId = expectedIds[0] || activeBus.next_stop_id;
-  const upcomingIds = expectedIds.slice(1);
+  const busStops =
+    Array.isArray(activeBus.stops) && activeBus.stops.length > 0
+      ? activeBus.stops
+      : activeBus.expected_route_stops || [];
+  const nextStopId = activeBus.next_stop_id || busStops[0];
+  const nextIdxInBusStops = busStops.indexOf(nextStopId);
+  const visitedIds =
+    activeBus.route_id === "DYNAMIC" || dispatch
+      ? (nextIdxInBusStops > 0 ? busStops.slice(0, nextIdxInBusStops) : [])
+      : (activeBus.past_route_stops || []);
+  const upcomingIds =
+    nextIdxInBusStops >= 0
+      ? busStops.slice(nextIdxInBusStops + 1)
+      : busStops.filter((sid) => sid !== nextStopId);
 
-  const activeSig = `${activeBus.reg_no}|${activeBus.assigned_route_id}|${dispatch?.rec_id || ""}|${JSON.stringify(expectedIds)}`;
-  const isRerouted = Boolean(dispatch) || activeBus.status === "REROUTED" || activeBus.status === "SHORT_TURN";
+  const activeSig = `${activeBus.reg_no}|${activeBus.route_id}|${dispatch?.approved_at || ""}|${JSON.stringify(busStops)}`;
+  const isRerouted =
+    activeBus.route_id === "DYNAMIC" ||
+    Boolean(dispatch) ||
+    activeBus.status === "REROUTED" ||
+    activeBus.status === "SHORT_TURN";
   const showDispatchBanner = isRerouted && dismissedSig !== activeSig;
 
   const displayRouteName =
@@ -230,12 +264,12 @@ export default function App() {
 
   const firstStopName =
     dispatch?.pickup_stop_name ||
-    stopMap[expectedIds[0]]?.name ||
+    stopMap[busStops[0]]?.name ||
     stopMap[activeBus.current_stop_id]?.name ||
     "Pickup";
   const lastStopName =
     dispatch?.dropoff_stop_name ||
-    stopMap[expectedIds[expectedIds.length - 1]]?.name ||
+    stopMap[busStops[busStops.length - 1]]?.name ||
     firstStopName;
   const paxBreakdown = dispatch?.passenger_breakdown || {
     total: 0,
@@ -244,8 +278,17 @@ export default function App() {
     general: 0,
   };
 
-  const visitedPts = visitedIds.length > 1 ? buildPoints(visitedIds, stopMap) : "";
-  const activePathIds = [activeBus.current_stop_id, ...expectedIds].filter(Boolean);
+  const approachIds =
+    activeBus.current_stop_id && nextStopId && activeBus.current_stop_id !== nextStopId
+      ? [activeBus.current_stop_id, nextStopId]
+      : [];
+  const visitedPts =
+    visitedIds.length > 1
+      ? buildPoints(visitedIds, stopMap)
+      : approachIds.length === 2
+      ? buildPoints(approachIds, stopMap)
+      : "";
+  const activePathIds = busStops.length > 0 ? busStops : [activeBus.current_stop_id, nextStopId].filter(Boolean);
   const activePts = activePathIds.length > 1 ? buildPoints(activePathIds, stopMap) : "";
 
   const s1 = stopMap[activeBus.current_stop_id];

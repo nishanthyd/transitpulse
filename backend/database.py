@@ -92,6 +92,8 @@ def init_db(db_path: str = DEFAULT_DB_PATH, reset: bool = True) -> None:
                 past_route_stops TEXT NOT NULL,
                 expected_route_stops TEXT NOT NULL,
                 proposed_route_stops TEXT,
+                stops_json TEXT,
+                current_stop_index INTEGER DEFAULT 0,
                 active_route_name TEXT,
                 dispatch_assignment_json TEXT,
                 status TEXT DEFAULT 'IN_TRANSIT' CHECK (status IN ('IN_TRANSIT', 'AT_STOP', 'REROUTED', 'SHORT_TURN')),
@@ -109,7 +111,7 @@ def init_db(db_path: str = DEFAULT_DB_PATH, reset: bool = True) -> None:
                 requested_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 wait_seconds INTEGER DEFAULT 0,
                 priority_score REAL DEFAULT 0.0,
-                status TEXT DEFAULT 'WAITING' CHECK (status IN ('WAITING', 'BOARDED', 'COMPLETED')),
+                status TEXT DEFAULT 'WAITING' CHECK (status IN ('WAITING', 'DISPATCHED', 'BOARDED', 'COMPLETED')),
                 assigned_bus_id TEXT REFERENCES buses(bus_id)
             );
 
@@ -186,17 +188,51 @@ def init_db(db_path: str = DEFAULT_DB_PATH, reset: bool = True) -> None:
 
 
 def ensure_bus_columns(conn: sqlite3.Connection) -> None:
-    """Safely add dynamic route/dispatch assignment columns to existing buses tables."""
+    """Safely add dynamic route/dispatch columns and DISPATCHED constraint to existing DBs."""
     existing = {
         row["name"] for row in conn.execute("PRAGMA table_info(buses);").fetchall()
     }
     additions = [
+        ("stops_json", "TEXT"),
+        ("current_stop_index", "INTEGER DEFAULT 0"),
         ("active_route_name", "TEXT"),
         ("dispatch_assignment_json", "TEXT"),
     ]
     for col, col_def in additions:
         if col not in existing:
             conn.execute(f"ALTER TABLE buses ADD COLUMN {col} {col_def};")
+
+    pr_meta = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='passenger_requests';"
+    ).fetchone()
+    if pr_meta and "'DISPATCHED'" not in (pr_meta["sql"] or ""):
+        conn.executescript(
+            """
+            PRAGMA foreign_keys = OFF;
+            CREATE TABLE passenger_requests_new (
+                request_id TEXT PRIMARY KEY,
+                passenger_label TEXT NOT NULL,
+                priority_type TEXT NOT NULL CHECK (priority_type IN ('SENIOR', 'STUDENT', 'GENERAL')),
+                priority_weight REAL NOT NULL,
+                origin_stop_id TEXT NOT NULL REFERENCES stops(stop_id),
+                dest_stop_id TEXT NOT NULL REFERENCES stops(stop_id),
+                request_mode TEXT DEFAULT 'MANUAL_SELECT' CHECK (request_mode IN ('LIVE_GPS', 'MANUAL_SELECT')),
+                requested_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                wait_seconds INTEGER DEFAULT 0,
+                priority_score REAL DEFAULT 0.0,
+                status TEXT DEFAULT 'WAITING' CHECK (status IN ('WAITING', 'DISPATCHED', 'BOARDED', 'COMPLETED')),
+                assigned_bus_id TEXT REFERENCES buses(bus_id)
+            );
+            INSERT INTO passenger_requests_new
+                SELECT request_id, passenger_label, priority_type, priority_weight,
+                       origin_stop_id, dest_stop_id, request_mode, requested_at,
+                       wait_seconds, priority_score, status, assigned_bus_id
+                FROM passenger_requests;
+            DROP TABLE passenger_requests;
+            ALTER TABLE passenger_requests_new RENAME TO passenger_requests;
+            PRAGMA foreign_keys = ON;
+            """
+        )
 
 
 def ensure_recommendation_columns(conn: sqlite3.Connection) -> None:

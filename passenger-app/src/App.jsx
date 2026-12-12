@@ -75,7 +75,7 @@ export default function App() {
       passengerApi
         .getStatus(reqId)
         .then((st) => {
-          if (st.status === "WAITING") {
+          if (st.status === "WAITING" || st.status === "DISPATCHED") {
             setActiveStatus({ ...st });
           } else {
             clearSavedRequest();
@@ -118,7 +118,7 @@ export default function App() {
         passengerApi
           .getStatus(savedId)
           .then((st) => {
-            if (st.status === "WAITING") {
+            if (st.status === "WAITING" || st.status === "DISPATCHED") {
               activeReqIdRef.current = st.request_id;
               setActiveStatus({ ...st });
             } else {
@@ -341,6 +341,7 @@ export default function App() {
             <div className="status-line">
               #{activeStatus.queue_position} in Line •{" "}
               {PRIORITY_TEXT[activeStatus.priority_type] || "Standard Queue"}
+              {activeStatus.status === "DISPATCHED" ? " • Bus Dispatched" : ""}
             </div>
           </div>
 

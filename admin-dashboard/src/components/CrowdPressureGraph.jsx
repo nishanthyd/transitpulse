@@ -266,7 +266,10 @@ export default function CrowdPressureGraph({
             </div>
             <div>
               <span style={{ color: "var(--muted)", fontWeight: 600 }}>Current Path: </span>
-              {(selectedBus.current_path || selectedBus.expected_route_stops)
+              {(selectedBus.dispatch_assignment && selectedBus.stops
+                ? selectedBus.stops
+                : selectedBus.current_path || selectedBus.expected_route_stops
+              )
                 .map((id) => stopMap[id]?.name || id)
                 .join(" → ")}
             </div>
