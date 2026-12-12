@@ -202,10 +202,32 @@ export default function App() {
   };
 
   const handleClearAllAlerts = async () => {
+    const openAlerts = (overview?.reconciliation_alerts || []).filter(
+      (a) => Number(a.resolved) === 0
+    );
     setLoading(true);
+    setOverview((prev) =>
+      prev
+        ? {
+            ...prev,
+            reconciliation_alerts: (prev.reconciliation_alerts || []).map((a) => ({
+              ...a,
+              resolved: 1,
+            })),
+          }
+        : prev
+    );
     try {
-      const res = await adminApi.clearAllAlerts();
-      applyFreshOverview(res.overview);
+      try {
+        const res = await adminApi.clearAllAlerts();
+        if (res?.overview) applyFreshOverview(res.overview);
+      } catch {
+        if (openAlerts.length > 0) {
+          await Promise.all(
+            openAlerts.map((a) => adminApi.resolveAlert(a.alert_id))
+          );
+        }
+      }
       await fetchLiveState();
       showToast("Cleared all alerts.");
     } catch (err) {

@@ -270,7 +270,18 @@ async def apply_whatif(sim_id: str) -> dict:
     return {**res, "overview": overview}
 
 
+@app.post("/api/admin/alerts/clear-all")
+@app.post("/api/alerts/clear-all")
+async def clear_all_alerts() -> dict:
+    async with _db_lock:
+        res = admin_engine.clear_all_alerts()
+        overview = admin_engine.get_admin_overview()
+    await broadcast_live()
+    return {**res, "overview": overview}
+
+
 @app.post("/api/alerts/{alert_id}/resolve")
+@app.post("/api/admin/alerts/{alert_id}/resolve")
 async def resolve_alert(alert_id: str) -> dict:
     async with _db_lock:
         try:
@@ -278,16 +289,6 @@ async def resolve_alert(alert_id: str) -> dict:
             overview = admin_engine.get_admin_overview()
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
-    await broadcast_live()
-    return {**res, "overview": overview}
-
-
-@app.post("/api/admin/alerts/clear-all")
-@app.post("/api/alerts/clear-all")
-async def clear_all_alerts() -> dict:
-    async with _db_lock:
-        res = admin_engine.clear_all_alerts()
-        overview = admin_engine.get_admin_overview()
     await broadcast_live()
     return {**res, "overview": overview}
 
