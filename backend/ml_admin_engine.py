@@ -8,7 +8,13 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestRegressor
 
-from database import DEFAULT_DB_PATH, ensure_recommendation_columns, get_connection, init_db
+from database import (
+    DEFAULT_DB_PATH,
+    ensure_bus_columns,
+    ensure_recommendation_columns,
+    get_connection,
+    init_db,
+)
 from seed_data import seed_database
 
 
@@ -89,6 +95,7 @@ class AdminMLEngine:
         """Advance each bus along expected_route_stops and update past_route_stops cleanly."""
         conn = get_connection(db_path)
         try:
+            ensure_bus_columns(conn)
             routes_map = {
                 r["route_id"]: json.loads(r["ordered_stop_ids"])
                 for r in conn.execute("SELECT route_id, ordered_stop_ids FROM routes;").fetchall()
@@ -98,8 +105,16 @@ class AdminMLEngine:
             for b in buses:
                 expected: List[str] = json.loads(b["expected_route_stops"])
                 past: List[str] = json.loads(b["past_route_stops"])
+                dispatch_raw = b["dispatch_assignment_json"]
+                dispatch_obj = json.loads(dispatch_raw) if dispatch_raw else None
+                base_loop = (
+                    list(dispatch_obj["updated_stops"])
+                    if dispatch_obj and dispatch_obj.get("updated_stops")
+                    else routes_map.get(b["assigned_route_id"], [])
+                )
+
                 if not expected:
-                    full_stops = routes_map.get(b["assigned_route_id"], [])
+                    full_stops = list(base_loop)
                     if not full_stops:
                         continue
                     if b["direction"] == "REVERSE":
@@ -114,7 +129,8 @@ class AdminMLEngine:
                 prog = float(b["segment_progress"] or 0.0) + step_progress
                 curr_id = b["current_stop_id"]
                 next_id = b["next_stop_id"] or expected[0]
-                status = "IN_TRANSIT"
+                is_rerouted = bool(dispatch_obj) or b["status"] in ("REROUTED", "SHORT_TURN")
+                status = (b["status"] if b["status"] in ("REROUTED", "SHORT_TURN") else "REROUTED") if is_rerouted else "IN_TRANSIT"
 
                 if prog >= 1.0:
                     prog = 0.0
@@ -131,7 +147,7 @@ class AdminMLEngine:
                         remaining = expected[1:]
 
                     if not remaining:
-                        full = list(routes_map.get(b["assigned_route_id"], [arrived_stop]))
+                        full = list(base_loop) if base_loop else [arrived_stop]
                         new_dir = "REVERSE" if b["direction"] == "FORWARD" else "FORWARD"
                         ordered = list(reversed(full)) if new_dir == "REVERSE" else full
                         remaining = [s for s in ordered if s != arrived_stop] or ordered
@@ -142,11 +158,10 @@ class AdminMLEngine:
                     curr_id = arrived_stop
                     next_id = remaining[0]
                     expected = remaining
-                    status = "AT_STOP"
+                    if not is_rerouted:
+                        status = "AT_STOP"
                 else:
                     new_dir = b["direction"]
-                    if b["status"] in ("REROUTED", "SHORT_TURN"):
-                        status = b["status"]
 
                 conn.execute(
                     """
@@ -691,6 +706,8 @@ class AdminMLEngine:
 
         conn = get_connection(db_path)
         try:
+            ensure_bus_columns(conn)
+            ensure_recommendation_columns(conn)
             rec = conn.execute(
                 "SELECT * FROM recommendations WHERE rec_id = ?;",
                 (rec_id,),
@@ -711,12 +728,115 @@ class AdminMLEngine:
             if canonical == "ACCEPTED":
                 proposed_stops = json.loads(rec["proposed_stops_json"])
                 new_status = "SHORT_TURN" if rec["action_type"] == "SHORT_TURN" else "REROUTED"
-                curr_stop = proposed_stops[0]
-                next_stop = proposed_stops[1] if len(proposed_stops) > 1 else proposed_stops[0]
+                bus_row = conn.execute("SELECT * FROM buses WHERE bus_id = ?;", (rec["bus_id"],)).fetchone()
+                from_route = conn.execute(
+                    "SELECT route_id, route_code, route_name, ordered_stop_ids FROM routes WHERE route_id = ?;",
+                    (rec["from_route_id"],),
+                ).fetchone()
+                to_route = conn.execute(
+                    "SELECT route_id, route_code, route_name, ordered_stop_ids FROM routes WHERE route_id = ?;",
+                    (rec["to_route_id"],),
+                ).fetchone()
+                stop_names = {
+                    r["stop_id"]: r["name"]
+                    for r in conn.execute("SELECT stop_id, name FROM stops;").fetchall()
+                }
+
+                curr_stop = (bus_row["current_stop_id"] if bus_row else None) or proposed_stops[0]
+                origin_stop_id = rec["corridor_origin_id"] or (
+                    proposed_stops[1] if len(proposed_stops) >= 3 else proposed_stops[0]
+                )
+                dest_stop_id = rec["corridor_dest_id"] or proposed_stops[-1]
+
+                # Preserve bus's current stop as anchor, followed by the proposed/corridor stop sequence
+                raw_updated = [curr_stop, *proposed_stops]
+                if origin_stop_id and origin_stop_id not in raw_updated:
+                    raw_updated.append(origin_stop_id)
+                if dest_stop_id and dest_stop_id not in raw_updated:
+                    raw_updated.append(dest_stop_id)
+                updated_stops: List[str] = []
+                for sid in raw_updated:
+                    if sid and sid not in updated_stops:
+                        updated_stops.append(sid)
+
+                expected_stops = (
+                    [s for s in updated_stops[1:]]
+                    if updated_stops and updated_stops[0] == curr_stop and len(updated_stops) > 1
+                    else list(updated_stops)
+                )
+                if not expected_stops:
+                    expected_stops = list(updated_stops)
+                next_stop = expected_stops[0] if expected_stops else curr_stop
+
+                orig_route_stops = json.loads(from_route["ordered_stop_ids"]) if from_route else []
+                newly_added_stops = [s for s in expected_stops if s not in orig_route_stops]
+                if origin_stop_id and origin_stop_id not in orig_route_stops and origin_stop_id not in newly_added_stops:
+                    newly_added_stops.insert(0, origin_stop_id)
+
+                origin_name = stop_names.get(origin_stop_id, origin_stop_id)
+                dest_name = stop_names.get(dest_stop_id, dest_stop_id)
+                to_code = to_route["route_code"] if to_route else rec["to_route_id"]
+                new_route_name = (
+                    f"{to_code} (Rerouted via {origin_name})"
+                    if origin_name
+                    else (to_route["route_name"] if to_route else rec["to_route_id"])
+                )
+
+                # Link waiting riders on this approved corridor to the dispatched bus
+                pax_rows = []
+                if origin_stop_id and dest_stop_id:
+                    conn.execute(
+                        """
+                        UPDATE passenger_requests
+                        SET assigned_bus_id = ?
+                        WHERE origin_stop_id = ? AND dest_stop_id = ? AND status = 'WAITING';
+                        """,
+                        (rec["bus_id"], origin_stop_id, dest_stop_id),
+                    )
+                    pax_rows = conn.execute(
+                        """
+                        SELECT priority_type
+                        FROM passenger_requests
+                        WHERE origin_stop_id = ? AND dest_stop_id = ? AND status = 'WAITING';
+                        """,
+                        (origin_stop_id, dest_stop_id),
+                    ).fetchall()
+                sr_cnt = sum(1 for p in pax_rows if p["priority_type"] == "SENIOR")
+                st_cnt = sum(1 for p in pax_rows if p["priority_type"] == "STUDENT")
+                gen_cnt = sum(1 for p in pax_rows if p["priority_type"] == "GENERAL")
+
+                dispatch_assignment = {
+                    "rec_id": rec_id,
+                    "bus_id": rec["bus_id"],
+                    "reg_no": bus_row["reg_no"] if bus_row else rec["bus_id"],
+                    "old_route_id": rec["from_route_id"],
+                    "old_route_code": from_route["route_code"] if from_route else rec["from_route_id"],
+                    "new_route_id": rec["to_route_id"],
+                    "new_route_code": to_code,
+                    "new_route_name": new_route_name,
+                    "updated_stops": updated_stops,
+                    "expected_stops": expected_stops,
+                    "newly_added_stops": newly_added_stops,
+                    "pickup_stop_id": origin_stop_id,
+                    "pickup_stop_name": origin_name,
+                    "dropoff_stop_id": dest_stop_id,
+                    "dropoff_stop_name": dest_name,
+                    "passenger_breakdown": {
+                        "total": len(pax_rows),
+                        "senior": sr_cnt,
+                        "student": st_cnt,
+                        "general": gen_cnt,
+                    },
+                    "approved_at": now_iso,
+                }
+
                 conn.execute(
                     """
                     UPDATE buses
                     SET assigned_route_id = ?,
+                        active_route_name = ?,
+                        dispatch_assignment_json = ?,
+                        past_route_stops = ?,
                         expected_route_stops = ?,
                         proposed_route_stops = NULL,
                         current_stop_id = ?,
@@ -728,7 +848,10 @@ class AdminMLEngine:
                     """,
                     (
                         rec["to_route_id"],
-                        json.dumps(proposed_stops),
+                        new_route_name,
+                        json.dumps(dispatch_assignment),
+                        json.dumps([curr_stop]),
+                        json.dumps(expected_stops),
                         curr_stop,
                         next_stop,
                         new_status,
@@ -1164,6 +1287,8 @@ class AdminMLEngine:
                         if rt["route_code"] not in edge_map[key]["routes"]:
                             edge_map[key]["routes"].append(rt["route_code"])
 
+            ensure_bus_columns(conn)
+            routes_by_id = {r["route_id"]: r for r in routes}
             buses = []
             for b in conn.execute("SELECT * FROM buses ORDER BY bus_id ASC;").fetchall():
                 d = dict(b)
@@ -1171,6 +1296,25 @@ class AdminMLEngine:
                 d["expected_route_stops"] = json.loads(d["expected_route_stops"])
                 d["proposed_route_stops"] = (
                     json.loads(d["proposed_route_stops"]) if d["proposed_route_stops"] else None
+                )
+                dispatch_raw = d.get("dispatch_assignment_json")
+                dispatch_obj = json.loads(dispatch_raw) if dispatch_raw else None
+                rt = routes_by_id.get(d["assigned_route_id"], {})
+                d["route_id"] = d["assigned_route_id"]
+                d["route_code"] = rt.get("route_code", d["assigned_route_id"])
+                d["route_name"] = d.get("active_route_name") or rt.get("route_name", d["assigned_route_id"])
+                d["dispatch_assignment"] = dispatch_obj
+                curr_path = [s for s in [d["current_stop_id"], *d["expected_route_stops"]] if s]
+                d["current_path"] = list(dict.fromkeys(curr_path))
+                d["stop_sequence"] = (
+                    dispatch_obj.get("updated_stops", d["expected_route_stops"])
+                    if dispatch_obj
+                    else d["expected_route_stops"]
+                )
+                d["destination_stop_id"] = (
+                    d["expected_route_stops"][-1]
+                    if d["expected_route_stops"]
+                    else d["next_stop_id"]
                 )
                 d["free_seats"] = max(0, int(d["capacity"]) - int(d["sensor_occupancy"]))
                 d["discrepancy"] = int(d["sensor_occupancy"]) - int(d["ticket_occupancy"])

@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
-import { ArrowRight, BellRing, Bus, Check, Flag } from "lucide-react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowRight, BellRing, Bus, Check, Flag, Users } from "lucide-react";
 
 const API_BASE = (
   import.meta.env.VITE_API_URL ||
@@ -40,11 +40,17 @@ export default function App() {
     autoSwitchRef.current = autoSwitch;
   }, [autoSwitch]);
 
-  const applySnapshot = (data) => {
-    const nextBuses = data.buses || data.admin_overview?.buses || [];
-    const nextRoutes = data.routes || data.admin_overview?.routes || [];
-    const nextStops = data.stops || data.admin_overview?.stops || [];
-    const nextRecs = data.recommendations || data.admin_overview?.recommendations || [];
+  const applySnapshot = useCallback((data) => {
+    if (!data) return;
+    const rawBuses = data.buses || data.admin_overview?.buses || [];
+    const rawRoutes = data.routes || data.admin_overview?.routes || [];
+    const rawStops = data.stops || data.admin_overview?.stops || [];
+    const rawRecs = data.recommendations || data.admin_overview?.recommendations || [];
+
+    const nextBuses = [...rawBuses];
+    const nextRoutes = [...rawRoutes];
+    const nextStops = [...rawStops];
+    const nextRecs = [...rawRecs];
 
     const latestAccepted = nextRecs.find((r) => r.admin_decision === "ACCEPTED");
 
@@ -70,16 +76,15 @@ export default function App() {
           if (recBus) return recBus.reg_no;
         }
         const rerouted = nextBuses.find(
-          (b) => b.status === "REROUTED" || b.status === "SHORT_TURN"
+          (b) => b.status === "REROUTED" || b.status === "SHORT_TURN" || b.dispatch_assignment
         );
         if (rerouted) return rerouted.reg_no;
-        const k102 = nextBuses.find((b) => b.reg_no === "KA-01-F-102");
-        return k102?.reg_no || nextBuses[0]?.reg_no || null;
+        return nextBuses[0]?.reg_no || null;
       });
       return;
     }
 
-    // Only auto-switch when a brand-new ACCEPTED recommendation rec_id appears
+    // Only auto-switch once when a brand-new ACCEPTED recommendation or dispatch assignment appears
     let targetRegToSwitch = null;
     if (latestAccepted?.rec_id && latestAccepted.rec_id !== lastHandledRecIdRef.current) {
       lastHandledRecIdRef.current = latestAccepted.rec_id;
@@ -88,8 +93,13 @@ export default function App() {
         targetRegToSwitch = recBus.reg_no;
       }
     } else {
-      // Fallback: detect first-time transition into REROUTED / SHORT_TURN
       for (const b of nextBuses) {
+        const daRecId = b.dispatch_assignment?.rec_id;
+        if (daRecId && daRecId !== lastHandledRecIdRef.current) {
+          lastHandledRecIdRef.current = daRecId;
+          targetRegToSwitch = b.reg_no;
+          break;
+        }
         const prevSt = prevStatusByBusRef.current[b.bus_id];
         if (
           prevSt &&
@@ -117,13 +127,21 @@ export default function App() {
       setDismissedSig(null);
       setSelectedRegNo(targetRegToSwitch);
     }
-  };
+  }, []);
+
+  const fetchLiveState = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/live-state`);
+      if (!res.ok) return;
+      const data = await res.json();
+      applySnapshot(data);
+    } catch {
+      // ignore transient network errors
+    }
+  }, [applySnapshot]);
 
   useEffect(() => {
-    fetch(`${API_BASE}/api/live-state`)
-      .then((r) => r.json())
-      .then(applySnapshot)
-      .catch(() => {});
+    fetchLiveState();
 
     let disposed = false;
     let ws = null;
@@ -170,15 +188,8 @@ export default function App() {
 
     connect();
 
-    // 2s HTTP fallback polling whenever WebSocket is not OPEN
-    pollTimer = setInterval(() => {
-      if (!ws || ws.readyState !== WebSocket.OPEN) {
-        fetch(`${API_BASE}/api/live-state`)
-          .then((r) => r.json())
-          .then(applySnapshot)
-          .catch(() => {});
-      }
-    }, 2000);
+    // Continuous 1.5s background poll in addition to /ws/live
+    pollTimer = setInterval(fetchLiveState, 1500);
 
     return () => {
       disposed = true;
@@ -186,7 +197,7 @@ export default function App() {
       if (pollTimer) clearInterval(pollTimer);
       if (ws) ws.close();
     };
-  }, []);
+  }, [applySnapshot, fetchLiveState]);
 
   const activeBus = buses.find((b) => b.reg_no === selectedRegNo) || buses[0];
   const stopMap = Object.fromEntries(stops.map((s) => [s.stop_id, s]));
@@ -201,18 +212,37 @@ export default function App() {
   }
 
   const activeRoute = routeMap[activeBus.assigned_route_id];
+  const dispatch = activeBus.dispatch_assignment || null;
+  const newlyAddedSet = new Set(dispatch?.newly_added_stops || []);
   const visitedIds = activeBus.past_route_stops || [];
   const expectedIds = activeBus.expected_route_stops || [];
   const nextStopId = expectedIds[0] || activeBus.next_stop_id;
   const upcomingIds = expectedIds.slice(1);
 
-  const activeSig = `${activeBus.reg_no}|${activeBus.assigned_route_id}|${JSON.stringify(expectedIds)}`;
-  const showDispatchBanner =
-    (activeBus.status === "REROUTED" || activeBus.status === "SHORT_TURN") &&
-    dismissedSig !== activeSig;
+  const activeSig = `${activeBus.reg_no}|${activeBus.assigned_route_id}|${dispatch?.rec_id || ""}|${JSON.stringify(expectedIds)}`;
+  const isRerouted = Boolean(dispatch) || activeBus.status === "REROUTED" || activeBus.status === "SHORT_TURN";
+  const showDispatchBanner = isRerouted && dismissedSig !== activeSig;
 
-  const firstStopName = stopMap[expectedIds[0]]?.name || stopMap[activeBus.current_stop_id]?.name || "Pickup";
-  const lastStopName = stopMap[expectedIds[expectedIds.length - 1]]?.name || firstStopName;
+  const displayRouteName =
+    activeBus.route_name ||
+    dispatch?.new_route_name ||
+    `Route ${activeBus.route_code || activeRoute?.route_code || "BMTC"}`;
+
+  const firstStopName =
+    dispatch?.pickup_stop_name ||
+    stopMap[expectedIds[0]]?.name ||
+    stopMap[activeBus.current_stop_id]?.name ||
+    "Pickup";
+  const lastStopName =
+    dispatch?.dropoff_stop_name ||
+    stopMap[expectedIds[expectedIds.length - 1]]?.name ||
+    firstStopName;
+  const paxBreakdown = dispatch?.passenger_breakdown || {
+    total: 0,
+    senior: 0,
+    student: 0,
+    general: 0,
+  };
 
   const visitedPts = visitedIds.length > 1 ? buildPoints(visitedIds, stopMap) : "";
   const activePathIds = [activeBus.current_stop_id, ...expectedIds].filter(Boolean);
@@ -244,15 +274,20 @@ export default function App() {
             ))}
           </select>
 
-          <span className="route-badge">
+          <span className="route-badge" title={displayRouteName}>
             <Bus size={16} />
-            Route {activeRoute?.route_code || "BMTC"}
+            {activeBus.route_code || activeRoute?.route_code || "BMTC"}
           </span>
 
           <span className="live-badge">
             <span className={`live-dot ${wsLive ? "" : "offline"}`} />
             {wsLive ? "Live" : "Sync"}
           </span>
+        </div>
+
+        <div className="route-subtitle-row">
+          <span>{displayRouteName}</span>
+          {isRerouted && <span className="rerouted-pill">REROUTED</span>}
         </div>
 
         <div className="autoswitch-row">
@@ -264,7 +299,7 @@ export default function App() {
             />
             Auto-Switch to Newly Dispatched Bus
           </label>
-          <span>{activeBus.status === "REROUTED" ? "New Dispatch" : "On Route"}</span>
+          <span>{isRerouted ? "Control Dispatch Active" : "On Schedule"}</span>
         </div>
       </header>
 
@@ -272,16 +307,32 @@ export default function App() {
         <div className="update-banner" role="alert">
           <div className="update-banner-title">
             <BellRing size={20} style={{ flexShrink: 0 }} />
-            <span>
-              NEW DISPATCH APPROVED — Heading to {firstStopName} → {lastStopName}
-            </span>
+            <span>Route Updated by Control</span>
+          </div>
+          <div className="update-banner-meta">
+            <div>
+              <strong>Route:</strong>{" "}
+              {dispatch?.old_route_code ? `Route ${dispatch.old_route_code} → ` : ""}
+              {displayRouteName}
+            </div>
+            <div>
+              <strong>Dispatch:</strong> {firstStopName} → {lastStopName}
+            </div>
+            {paxBreakdown.total > 0 && (
+              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                <Users size={14} />
+                <span>
+                  {paxBreakdown.total} waiting ({paxBreakdown.senior} Senior, {paxBreakdown.student} Student, {paxBreakdown.general} General)
+                </span>
+              </div>
+            )}
           </div>
           <button
             type="button"
             className="got-it-btn"
             onClick={() => setDismissedSig(activeSig)}
           >
-            OK, Got It
+            Acknowledge / Start Route
           </button>
         </div>
       )}
@@ -321,25 +372,38 @@ export default function App() {
           {stops.map((stop) => {
             const onRoute = activePathIds.includes(stop.stop_id) || visitedIds.includes(stop.stop_id);
             const isNext = stop.stop_id === nextStopId;
+            const isNewStop = newlyAddedSet.has(stop.stop_id);
             return (
               <g key={stop.stop_id}>
+                {isNewStop && (
+                  <circle
+                    cx={stop.graph_x}
+                    cy={stop.graph_y}
+                    r={(isNext ? 11 : 8) + 6}
+                    fill="none"
+                    stroke="#f59e0b"
+                    strokeWidth={2.5}
+                    strokeDasharray="4 2"
+                  />
+                )}
                 <circle
                   cx={stop.graph_x}
                   cy={stop.graph_y}
                   r={isNext ? 11 : onRoute ? 8 : 5}
-                  fill={isNext ? "#059669" : onRoute ? "#2563eb" : "#cbd5e1"}
+                  fill={isNext ? "#059669" : isNewStop ? "#f59e0b" : onRoute ? "#2563eb" : "#cbd5e1"}
                   stroke="#ffffff"
                   strokeWidth={2}
                 />
                 <text
                   x={stop.graph_x}
-                  y={stop.graph_y - (isNext ? 15 : 11)}
+                  y={stop.graph_y - (isNext ? 16 : 12)}
                   textAnchor="middle"
                   fill={onRoute ? "#0f172a" : "#94a3b8"}
                   fontSize={onRoute ? 12 : 10}
                   fontWeight={onRoute ? 700 : 500}
                 >
                   {stop.name}
+                  {isNewStop ? " (NEW)" : ""}
                 </text>
               </g>
             );
@@ -369,7 +433,7 @@ export default function App() {
             <span className="step-circle">
               <ArrowRight size={19} />
             </span>
-            <div>
+            <div style={{ flex: 1 }}>
               <div className="next-heading">
                 NEXT STOP → {stopMap[nextStopId]?.name || ""}
               </div>
@@ -377,17 +441,24 @@ export default function App() {
                 {stopMap[nextStopId]?.name || ""}
               </div>
             </div>
+            {newlyAddedSet.has(nextStopId) && (
+              <span className="new-stop-badge">NEW STOP</span>
+            )}
           </div>
         )}
 
         {upcomingIds.map((sid, idx) => {
           const isLast = idx === upcomingIds.length - 1;
+          const isNewStop = newlyAddedSet.has(sid);
           return (
             <div key={`up-${sid}-${idx}`} className="stop-item upcoming">
               <span className="step-circle">
                 {isLast ? <Flag size={14} /> : idx + 2}
               </span>
-              <span className="stop-title">{stopMap[sid]?.name || "Stop"}</span>
+              <span className="stop-title" style={{ flex: 1 }}>
+                {stopMap[sid]?.name || "Stop"}
+              </span>
+              {isNewStop && <span className="new-stop-badge light">REROUTED</span>}
             </div>
           );
         })}

@@ -7,7 +7,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Literal, Optional
 
-from database import DEFAULT_DB_PATH, get_connection, init_db
+from database import DEFAULT_DB_PATH, ensure_bus_columns, get_connection, init_db
 from seed_data import seed_database
 
 
@@ -157,10 +157,12 @@ def locate_nearest_stop(
 def find_best_incoming_bus(
     origin_stop_id: str,
     dest_stop_id: Optional[str] = None,
+    preferred_bus_id: Optional[str] = None,
     db_path: str = DEFAULT_DB_PATH,
 ) -> Dict[str, Any]:
     conn = get_connection(db_path)
     try:
+        ensure_bus_columns(conn)
         stops_map = {
             r["stop_id"]: dict(r)
             for r in conn.execute("SELECT * FROM stops;").fetchall()
@@ -178,9 +180,11 @@ def find_best_incoming_bus(
             route = routes_map.get(b["assigned_route_id"])
             if not route:
                 continue
-            r_stops: List[str] = route["stops_list"]
-            serves_origin = origin_stop_id in r_stops
-            serves_dest = bool(dest_stop_id and dest_stop_id in r_stops)
+            r_stops: List[str] = list(route["stops_list"])
+            exp_stops: List[str] = json.loads(b["expected_route_stops"] or "[]")
+            active_stops = list(dict.fromkeys([b["current_stop_id"], *exp_stops, *r_stops]))
+            serves_origin = origin_stop_id in active_stops
+            serves_dest = bool(dest_stop_id and dest_stop_id in active_stops)
             avail_seats = max(0, int(b["capacity"]) - int(b["sensor_occupancy"]))
 
             # Calculate distance from bus's current position to origin stop
@@ -196,17 +200,18 @@ def find_best_incoming_bus(
             eta_min = max(1, int(round((effective_dist_km / 22.0) * 60.0)))
 
             # Priority score for selecting best incoming bus:
-            # 1) serves both origin & dest, 2) serves origin, 3) has available seats, 4) closest ETA
+            # 0) explicitly dispatched to this request, 1) serves origin & dest, 2) serves origin, 3) seats, 4) ETA
+            pref_tier = 0 if (preferred_bus_id and b["bus_id"] == preferred_bus_id) else 1
             match_tier = 0 if (serves_origin and serves_dest) else (1 if serves_origin else 2)
             full_penalty = 0 if avail_seats > 0 else 1
             candidates.append(
                 {
-                    "sort_key": (match_tier, full_penalty, eta_min, -avail_seats),
+                    "sort_key": (pref_tier, match_tier, full_penalty, eta_min, -avail_seats),
                     "bus_id": b["bus_id"],
                     "reg_no": b["reg_no"],
                     "route_id": route["route_id"],
                     "route_code": route["route_code"],
-                    "route_name": route["route_name"],
+                    "route_name": b.get("active_route_name") or route["route_name"],
                     "eta_minutes": eta_min,
                     "available_seats": avail_seats,
                     "capacity": int(b["capacity"]),
@@ -307,7 +312,12 @@ def get_passenger_status(request_id: str, db_path: str = DEFAULT_DB_PATH) -> Dic
 
     stops = list_stops_with_urgency(db_path)
     stop_info = next((s for s in stops if s["stop_id"] == origin_id), stops[0])
-    incoming_bus = find_best_incoming_bus(origin_id, req_dict["dest_stop_id"], db_path=db_path)
+    incoming_bus = find_best_incoming_bus(
+        origin_id,
+        req_dict["dest_stop_id"],
+        preferred_bus_id=req_dict.get("assigned_bus_id"),
+        db_path=db_path,
+    )
 
     rank = int(stop_info["urgency_rank"])
     if rank <= 2:
@@ -472,16 +482,40 @@ def get_live_snapshot(db_path: str = DEFAULT_DB_PATH) -> Dict[str, Any]:
     stops = list_stops_with_urgency(db_path)
     conn = get_connection(db_path)
     try:
+        ensure_bus_columns(conn)
         routes = [dict(r) for r in conn.execute("SELECT * FROM routes;").fetchall()]
+        routes_map: Dict[str, Dict[str, Any]] = {}
         for r in routes:
             r["ordered_stop_ids"] = json.loads(r["ordered_stop_ids"])
-        buses = [dict(b) for b in conn.execute("SELECT * FROM buses;").fetchall()]
+            routes_map[r["route_id"]] = r
+
+        buses = [dict(b) for b in conn.execute("SELECT * FROM buses ORDER BY bus_id ASC;").fetchall()]
         for b in buses:
             b["past_route_stops"] = json.loads(b["past_route_stops"])
             b["expected_route_stops"] = json.loads(b["expected_route_stops"])
             b["proposed_route_stops"] = (
                 json.loads(b["proposed_route_stops"]) if b["proposed_route_stops"] else None
             )
+            dispatch_raw = b.get("dispatch_assignment_json")
+            dispatch_obj = json.loads(dispatch_raw) if dispatch_raw else None
+            rt = routes_map.get(b["assigned_route_id"], {})
+            b["route_id"] = b["assigned_route_id"]
+            b["route_code"] = rt.get("route_code", b["assigned_route_id"])
+            b["route_name"] = b.get("active_route_name") or rt.get("route_name", b["assigned_route_id"])
+            b["dispatch_assignment"] = dispatch_obj
+            curr_path = [s for s in [b["current_stop_id"], *b["expected_route_stops"]] if s]
+            b["current_path"] = list(dict.fromkeys(curr_path))
+            b["stop_sequence"] = (
+                dispatch_obj.get("updated_stops", b["expected_route_stops"])
+                if dispatch_obj
+                else b["expected_route_stops"]
+            )
+            b["destination_stop_id"] = (
+                b["expected_route_stops"][-1]
+                if b["expected_route_stops"]
+                else b["next_stop_id"]
+            )
+            b["free_seats"] = max(0, int(b["capacity"]) - int(b["sensor_occupancy"]))
         reqs = [
             dict(p)
             for p in conn.execute(

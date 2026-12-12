@@ -243,10 +243,19 @@ export default function CrowdPressureGraph({
         {/* Simple 3-Line Route Strip for Selected Bus */}
         {selectedBus && (
           <div className="route-strip">
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 2 }}>
-              <strong>
-                Bus {selectedBus.reg_no} • Route {routeCodeById[selectedBus.assigned_route_id] || selectedBus.assigned_route_id}
-              </strong>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 2, gap: 8, flexWrap: "wrap" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <strong>
+                  Bus {selectedBus.reg_no} •{" "}
+                  {selectedBus.route_name ||
+                    `Route ${routeCodeById[selectedBus.assigned_route_id] || selectedBus.assigned_route_id}`}
+                </strong>
+                {(selectedBus.dispatch_assignment ||
+                  selectedBus.status === "REROUTED" ||
+                  selectedBus.status === "SHORT_TURN") && (
+                  <span className="pill pill-green">Rerouted</span>
+                )}
+              </div>
               <span style={{ color: "var(--muted)", fontSize: "0.78rem" }}>
                 {selectedBus.free_seats} seats open
               </span>
@@ -257,7 +266,9 @@ export default function CrowdPressureGraph({
             </div>
             <div>
               <span style={{ color: "var(--muted)", fontWeight: 600 }}>Current Path: </span>
-              {selectedBus.expected_route_stops.map((id) => stopMap[id]?.name || id).join(" → ")}
+              {(selectedBus.current_path || selectedBus.expected_route_stops)
+                .map((id) => stopMap[id]?.name || id)
+                .join(" → ")}
             </div>
             {selectedBus.proposed_route_stops && (
               <div>

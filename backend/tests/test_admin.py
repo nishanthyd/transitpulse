@@ -86,3 +86,61 @@ def test_admin_overview_whatif_and_recommendation_decision():
 
     # Restore clean state
     client.post("/api/demo/reset")
+
+
+def test_bus_101_dynamic_reroute_via_majestic_persists():
+    from main import admin_engine
+
+    client = TestClient(app)
+    assert client.post("/api/demo/reset").status_code == 200
+
+    # Request Majestic -> Silk Board
+    r_req = client.post(
+        "/api/passenger/request",
+        json={
+            "passenger_label": "Majestic Senior",
+            "priority_type": "SENIOR",
+            "origin_stop_id": "STP_MAJ",
+            "dest_stop_id": "STP_SLK",
+            "request_mode": "MANUAL_SELECT",
+        },
+    )
+    assert r_req.status_code == 200
+
+    live_before = client.get("/api/live-state").json()
+    pending = [r for r in live_before["recommendations"] if r["admin_decision"] == "PENDING"]
+    assert len(pending) == 1
+    rec = pending[0]
+    assert rec["bus_id"] == "BUS_101"
+
+    # Admin approves via /api/admin/recommendations/{rec_id}/decide
+    r_dec = client.post(
+        f"/api/admin/recommendations/{rec['rec_id']}/decide",
+        json={"decision": "APPROVED"},
+    )
+    assert r_dec.status_code == 200
+
+    live_after = client.get("/api/live-state").json()
+    bus_101 = next(b for b in live_after["buses"] if b["bus_id"] == "BUS_101")
+    assert bus_101["status"] == "REROUTED"
+    assert "Majestic" in bus_101["route_name"]
+    assert "STP_MAJ" in bus_101["stop_sequence"]
+    assert "STP_MAJ" in bus_101["current_path"]
+    assert bus_101["expected_route_stops"][0] == "STP_MAJ"
+    assert bus_101["destination_stop_id"] == "STP_SLK"
+    da = bus_101["dispatch_assignment"]
+    assert da is not None
+    assert "STP_MAJ" in da["newly_added_stops"]
+    assert da["passenger_breakdown"]["senior"] == 1
+
+    # Advance bus movement several ticks and verify it stays on the rerouted path & REROUTED status
+    for _ in range(5):
+        admin_engine.advance_buses_step(step_progress=0.4)
+
+    live_ticked = client.get("/api/live-state").json()
+    bus_101_t = next(b for b in live_ticked["buses"] if b["bus_id"] == "BUS_101")
+    assert bus_101_t["status"] == "REROUTED"
+    assert "STP_MAJ" in bus_101_t["stop_sequence"]
+    assert bus_101_t["dispatch_assignment"]["rec_id"] == rec["rec_id"]
+
+    client.post("/api/demo/reset")

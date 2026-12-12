@@ -92,6 +92,8 @@ def init_db(db_path: str = DEFAULT_DB_PATH, reset: bool = True) -> None:
                 past_route_stops TEXT NOT NULL,
                 expected_route_stops TEXT NOT NULL,
                 proposed_route_stops TEXT,
+                active_route_name TEXT,
+                dispatch_assignment_json TEXT,
                 status TEXT DEFAULT 'IN_TRANSIT' CHECK (status IN ('IN_TRANSIT', 'AT_STOP', 'REROUTED', 'SHORT_TURN')),
                 last_heartbeat TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
@@ -181,6 +183,20 @@ def init_db(db_path: str = DEFAULT_DB_PATH, reset: bool = True) -> None:
         conn.commit()
     finally:
         conn.close()
+
+
+def ensure_bus_columns(conn: sqlite3.Connection) -> None:
+    """Safely add dynamic route/dispatch assignment columns to existing buses tables."""
+    existing = {
+        row["name"] for row in conn.execute("PRAGMA table_info(buses);").fetchall()
+    }
+    additions = [
+        ("active_route_name", "TEXT"),
+        ("dispatch_assignment_json", "TEXT"),
+    ]
+    for col, col_def in additions:
+        if col not in existing:
+            conn.execute(f"ALTER TABLE buses ADD COLUMN {col} {col_def};")
 
 
 def ensure_recommendation_columns(conn: sqlite3.Connection) -> None:
