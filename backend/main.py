@@ -218,6 +218,7 @@ async def get_admin_overview() -> dict:
 
 
 @app.post("/api/recommendations/{rec_id}/decide")
+@app.post("/api/admin/recommendations/{rec_id}/decide")
 @app.post("/api/recommendations/{rec_id}")
 async def decide_recommendation(rec_id: str, payload: RecommendationDecisionRequest) -> dict:
     raw_choice = payload.decision if payload.decision is not None else payload.action

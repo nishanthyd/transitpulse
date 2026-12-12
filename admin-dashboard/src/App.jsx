@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   BarChart2,
@@ -60,10 +60,36 @@ export default function App() {
     toastTimerRef.current = setTimeout(() => setToast(null), 3000);
   };
 
+  const applyFreshOverview = useCallback((ov) => {
+    if (!ov) return;
+    setOverview({
+      ...ov,
+      stops: Array.isArray(ov.stops) ? [...ov.stops] : [],
+      routes: Array.isArray(ov.routes) ? [...ov.routes] : [],
+      buses: Array.isArray(ov.buses) ? [...ov.buses] : [],
+      recommendations: Array.isArray(ov.recommendations) ? [...ov.recommendations] : [],
+      reconciliation_alerts: Array.isArray(ov.reconciliation_alerts)
+        ? [...ov.reconciliation_alerts]
+        : [],
+      whatif_simulations: Array.isArray(ov.whatif_simulations) ? [...ov.whatif_simulations] : [],
+    });
+  }, []);
+
+  const fetchLiveState = useCallback(async () => {
+    try {
+      const payload = await adminApi.getLiveState();
+      if (payload?.admin_overview) {
+        applyFreshOverview(payload.admin_overview);
+      }
+    } catch {
+      // ignore transient network error
+    }
+  }, [applyFreshOverview]);
+
   useEffect(() => {
     adminApi
       .getOverview()
-      .then(setOverview)
+      .then(applyFreshOverview)
       .catch((err) => showToast(err.message));
 
     let disposed = false;
@@ -92,7 +118,7 @@ export default function App() {
         try {
           const payload = JSON.parse(evt.data);
           if (payload.admin_overview) {
-            setOverview(payload.admin_overview);
+            applyFreshOverview(payload.admin_overview);
           }
         } catch {
           // ignore
@@ -112,19 +138,8 @@ export default function App() {
     };
     connect();
 
-    // 2s HTTP fallback polling whenever WebSocket is not OPEN
-    pollTimer = setInterval(() => {
-      if (!ws || ws.readyState !== WebSocket.OPEN) {
-        adminApi
-          .getLiveState()
-          .then((payload) => {
-            if (payload?.admin_overview) {
-              setOverview(payload.admin_overview);
-            }
-          })
-          .catch(() => {});
-      }
-    }, 2000);
+    // Continuous 1.5s background poll in addition to /ws/live
+    pollTimer = setInterval(fetchLiveState, 1500);
 
     const handleDocClick = (e) => {
       if (menuRef.current && !menuRef.current.contains(e.target)) {
@@ -141,7 +156,7 @@ export default function App() {
       if (ws) ws.close();
       document.removeEventListener("mousedown", handleDocClick);
     };
-  }, []);
+  }, [applyFreshOverview, fetchLiveState]);
 
   const handleDecide = async (recId, decision, regNo = "") => {
     const targetRec = overview?.recommendations?.find(
@@ -151,7 +166,7 @@ export default function App() {
     try {
       const res = await adminApi.decideRecommendation(recId, decision);
       if (res?.overview) {
-        setOverview(res.overview);
+        applyFreshOverview(res.overview);
       } else {
         setOverview((prev) => {
           if (!prev) return prev;
@@ -162,8 +177,8 @@ export default function App() {
             ),
           };
         });
-        adminApi.getOverview().then(setOverview).catch(() => {});
       }
+      await fetchLiveState();
       const plate = regNo || targetRec?.reg_no || "Bus";
       showToast(
         decision === "ACCEPTED"
@@ -181,7 +196,8 @@ export default function App() {
     setLoading(true);
     try {
       const res = await adminApi.simulateWhatIf(stopId);
-      setOverview(res.overview);
+      applyFreshOverview(res.overview);
+      await fetchLiveState();
       const stopName = overview?.stops?.find((s) => s.stop_id === stopId)?.name || "stop";
       showToast(`Compared 4 options for ${stopName}.`);
     } catch (err) {
@@ -195,7 +211,8 @@ export default function App() {
     setLoading(true);
     try {
       const res = await adminApi.applyWhatIf(simId);
-      setOverview(res.overview);
+      applyFreshOverview(res.overview);
+      await fetchLiveState();
       showToast("Best plan applied to live fleet.");
     } catch (err) {
       showToast(err.message);
@@ -208,7 +225,8 @@ export default function App() {
     setLoading(true);
     try {
       const res = await adminApi.resolveAlert(alertId);
-      setOverview(res.overview);
+      applyFreshOverview(res.overview);
+      await fetchLiveState();
       showToast("Marked as checked.");
     } catch (err) {
       showToast(err.message);
@@ -222,7 +240,8 @@ export default function App() {
     setLoading(true);
     try {
       const res = await adminApi.triggerDemo(trigger);
-      setOverview(res.overview);
+      applyFreshOverview(res.overview);
+      await fetchLiveState();
       showToast(res.message);
       if (trigger === "ticket_mismatch" || trigger === "over_travel") {
         setActiveTab("trends");

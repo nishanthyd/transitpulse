@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Bus, LocateFixed, Navigation, TicketCheck } from "lucide-react";
 import { passengerApi, WS_URL } from "./api.js";
 
@@ -39,7 +39,7 @@ export default function App() {
 
   const activeReqIdRef = useRef(null);
 
-  const clearSavedRequest = () => {
+  const clearSavedRequest = useCallback(() => {
     activeReqIdRef.current = null;
     setActiveStatus(null);
     setError(null);
@@ -48,55 +48,17 @@ export default function App() {
     } catch {
       // ignore
     }
-  };
+  }, []);
 
   useEffect(() => {
     activeReqIdRef.current = activeStatus?.request_id || null;
   }, [activeStatus]);
 
-  useEffect(() => {
-    passengerApi
-      .getStops()
-      .then((list) => {
-        setStops(list);
-        if (list.length >= 2) {
-          const defOrig = list.find((s) => s.stop_id === "STP_BSG")?.stop_id || list[0].stop_id;
-          const defDest = list.find((s) => s.stop_id !== defOrig)?.stop_id || list[1].stop_id;
-          setOriginStopId(defOrig);
-          setDestStopId(defDest);
-        }
-      })
-      .catch(() => {});
-
-    // Silently restore saved active request only if it still exists in DB
-    try {
-      const savedId = window.localStorage.getItem(STORAGE_KEY);
-      if (savedId) {
-        passengerApi
-          .getStatus(savedId)
-          .then((st) => {
-            if (st.status === "WAITING") {
-              setActiveStatus(st);
-            } else {
-              clearSavedRequest();
-            }
-          })
-          .catch(() => {
-            clearSavedRequest();
-          });
-      }
-    } catch {
-      // ignore
-    }
-
-    let disposed = false;
-    let reconnectTimer = null;
-    let pollTimer = null;
-    let ws = null;
-
-    const handleSnapshot = (snap) => {
+  const handleSnapshot = useCallback(
+    (snap) => {
+      if (!snap) return;
       if (Array.isArray(snap.stops)) {
-        setStops(snap.stops);
+        setStops([...snap.stops]);
       }
 
       const reqId = activeReqIdRef.current;
@@ -114,7 +76,7 @@ export default function App() {
         .getStatus(reqId)
         .then((st) => {
           if (st.status === "WAITING") {
-            setActiveStatus(st);
+            setActiveStatus({ ...st });
           } else {
             clearSavedRequest();
           }
@@ -122,7 +84,59 @@ export default function App() {
         .catch(() => {
           clearSavedRequest();
         });
-    };
+    },
+    [clearSavedRequest]
+  );
+
+  const fetchLiveState = useCallback(async () => {
+    try {
+      const snap = await passengerApi.getLiveState();
+      handleSnapshot(snap);
+    } catch {
+      // ignore transient network errors
+    }
+  }, [handleSnapshot]);
+
+  useEffect(() => {
+    passengerApi
+      .getStops()
+      .then((list) => {
+        setStops([...list]);
+        if (list.length >= 2) {
+          const defOrig = list.find((s) => s.stop_id === "STP_BSG")?.stop_id || list[0].stop_id;
+          const defDest = list.find((s) => s.stop_id !== defOrig)?.stop_id || list[1].stop_id;
+          setOriginStopId(defOrig);
+          setDestStopId(defDest);
+        }
+      })
+      .catch(() => {});
+
+    // Silently restore saved active request only if it still exists in DB
+    try {
+      const savedId = window.localStorage.getItem(STORAGE_KEY);
+      if (savedId) {
+        passengerApi
+          .getStatus(savedId)
+          .then((st) => {
+            if (st.status === "WAITING") {
+              activeReqIdRef.current = st.request_id;
+              setActiveStatus({ ...st });
+            } else {
+              clearSavedRequest();
+            }
+          })
+          .catch(() => {
+            clearSavedRequest();
+          });
+      }
+    } catch {
+      // ignore
+    }
+
+    let disposed = false;
+    let reconnectTimer = null;
+    let pollTimer = null;
+    let ws = null;
 
     const scheduleReconnect = () => {
       if (disposed || reconnectTimer) return;
@@ -163,12 +177,8 @@ export default function App() {
 
     connectWs();
 
-    // 2s HTTP polling fallback whenever WebSocket is not OPEN
-    pollTimer = setInterval(() => {
-      if (!ws || ws.readyState !== WebSocket.OPEN) {
-        passengerApi.getLiveState().then(handleSnapshot).catch(() => {});
-      }
-    }, 2000);
+    // Continuous 1.5s background poll in addition to /ws/live
+    pollTimer = setInterval(fetchLiveState, 1500);
 
     return () => {
       disposed = true;
@@ -176,7 +186,7 @@ export default function App() {
       if (pollTimer) clearInterval(pollTimer);
       if (ws) ws.close();
     };
-  }, []);
+  }, [clearSavedRequest, handleSnapshot, fetchLiveState]);
 
   const handleOriginChange = (newOrigin) => {
     setOriginStopId(newOrigin);
@@ -240,12 +250,14 @@ export default function App() {
         request_mode: requestMode,
       });
       setBoardedMsg(null);
-      setActiveStatus(res);
+      activeReqIdRef.current = res.request_id;
+      setActiveStatus({ ...res });
       try {
         window.localStorage.setItem(STORAGE_KEY, res.request_id);
       } catch {
         // ignore
       }
+      await fetchLiveState();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -261,6 +273,7 @@ export default function App() {
       const res = await passengerApi.boardBus(activeStatus.request_id);
       clearSavedRequest();
       setBoardedMsg(`Boarded Bus ${res.reg_no}. Have a safe trip!`);
+      await fetchLiveState();
     } catch {
       clearSavedRequest();
     } finally {
@@ -279,6 +292,7 @@ export default function App() {
     } finally {
       clearSavedRequest();
       setNotice("Request cancelled.");
+      await fetchLiveState();
       setLoading(false);
     }
   };

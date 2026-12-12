@@ -691,13 +691,14 @@ class AdminMLEngine:
             if not rec:
                 raise KeyError(f"Recommendation {rec_id} not found.")
 
+            now_iso = datetime.now(timezone.utc).isoformat()
             conn.execute(
                 """
                 UPDATE recommendations
-                SET admin_decision = ?, decided_at = CURRENT_TIMESTAMP
+                SET admin_decision = ?, decided_at = CURRENT_TIMESTAMP, updated_at = ?
                 WHERE rec_id = ?;
                 """,
-                (canonical, rec_id),
+                (canonical, now_iso, rec_id),
             )
 
             if canonical == "ACCEPTED":
