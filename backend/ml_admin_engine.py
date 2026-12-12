@@ -91,8 +91,13 @@ class AdminMLEngine:
             pred = max(pred, 58.0 + surge_rate * 22.0)
         return round(pred, 1)
 
-    def advance_buses_step(self, step_progress: float = 0.06, db_path: str = DEFAULT_DB_PATH) -> None:
-        """Advance each bus along expected_route_stops and update past_route_stops cleanly."""
+    def advance_buses_step(
+        self,
+        step_progress: float = 0.06,
+        dynamic_step_progress: Optional[float] = None,
+        db_path: str = DEFAULT_DB_PATH,
+    ) -> None:
+        """Advance each bus along expected_route_stops / bus.stops and complete one-time dynamic trips."""
         conn = get_connection(db_path)
         try:
             ensure_bus_columns(conn)
@@ -112,6 +117,12 @@ class AdminMLEngine:
                 dispatch_raw = b["dispatch_assignment_json"]
                 dispatch_obj = json.loads(dispatch_raw) if dispatch_raw else None
                 stops_raw = b["stops_json"]
+                is_rerouted = bool(dispatch_obj or stops_raw) or b["status"] in ("REROUTED", "SHORT_TURN")
+
+                # If bus finished a one-time dynamic trip and is on standby at its destination, hold position
+                if not is_rerouted and b["completed_trip_json"] and b["status"] == "AT_STOP":
+                    continue
+
                 base_loop = (
                     list(json.loads(stops_raw))
                     if stops_raw
@@ -135,10 +146,14 @@ class AdminMLEngine:
                     else:
                         expected = full_stops
 
-                prog = float(b["segment_progress"] or 0.0) + step_progress
+                effective_step = (
+                    dynamic_step_progress
+                    if (is_rerouted and dynamic_step_progress is not None)
+                    else (max(step_progress, 0.22) if is_rerouted else step_progress)
+                )
+                prog = float(b["segment_progress"] or 0.0) + effective_step
                 curr_id = b["current_stop_id"]
                 next_id = b["next_stop_id"] or expected[0]
-                is_rerouted = bool(dispatch_obj) or b["status"] in ("REROUTED", "SHORT_TURN")
                 status = (b["status"] if b["status"] in ("REROUTED", "SHORT_TURN") else "REROUTED") if is_rerouted else "IN_TRANSIT"
 
                 curr_idx = int(b["current_stop_index"] or 0)
@@ -157,7 +172,7 @@ class AdminMLEngine:
                         remaining = expected[1:]
 
                     if not remaining and is_rerouted:
-                        # One-time dynamic dispatch completed at final stop: do NOT loop back to index 0
+                        # One-time dynamic dispatch completed at final stop: snap onto stop & hold standby
                         now_iso = datetime.now(timezone.utc).isoformat()
                         conn.execute(
                             """
@@ -183,19 +198,13 @@ class AdminMLEngine:
                             (dispatch_obj.get("old_route_id") if dispatch_obj else None)
                             or b["assigned_route_id"]
                         )
-                        restored_full = list(routes_map.get(orig_route_id, [arrived_stop]))
-                        if arrived_stop in restored_full:
-                            a_idx = restored_full.index(arrived_stop)
-                            restored_remaining = restored_full[a_idx + 1 :] + restored_full[:a_idx]
-                        else:
-                            restored_remaining = [s for s in restored_full if s != arrived_stop]
-                        if not restored_remaining:
-                            restored_remaining = [arrived_stop]
+                        final_stop_name = stop_names_map.get(arrived_stop, arrived_stop)
+                        arrived_route_name = f"Arrived • {final_stop_name}"
 
                         completed_payload = {
                             "rec_id": dispatch_obj.get("rec_id") if dispatch_obj else None,
                             "final_stop_id": arrived_stop,
-                            "final_stop_name": stop_names_map.get(arrived_stop, arrived_stop),
+                            "final_stop_name": final_stop_name,
                             "route_name": b["active_route_name"] or (dispatch_obj.get("new_route_name") if dispatch_obj else ""),
                             "completed_at": now_iso,
                         }
@@ -203,7 +212,7 @@ class AdminMLEngine:
                             """
                             UPDATE buses
                             SET assigned_route_id = ?,
-                                active_route_name = NULL,
+                                active_route_name = ?,
                                 stops_json = NULL,
                                 current_stop_index = 0,
                                 dispatch_assignment_json = NULL,
@@ -221,11 +230,12 @@ class AdminMLEngine:
                             """,
                             (
                                 orig_route_id,
+                                arrived_route_name,
                                 json.dumps(completed_payload),
                                 arrived_stop,
-                                restored_remaining[0],
+                                arrived_stop,
                                 json.dumps([arrived_stop]),
-                                json.dumps(restored_remaining),
+                                json.dumps([arrived_stop]),
                                 b["bus_id"],
                             ),
                         )
@@ -862,7 +872,14 @@ class AdminMLEngine:
                 if not bus_stops:
                     bus_stops = [origin_stop_id, dest_stop_id]
 
-                next_stop = bus_stops[0]
+                if curr_stop == bus_stops[0] and len(bus_stops) > 1:
+                    next_stop = bus_stops[1]
+                    init_idx = 1
+                    init_expected = bus_stops[1:]
+                else:
+                    next_stop = bus_stops[0]
+                    init_idx = 0
+                    init_expected = bus_stops
                 orig_route_stops = json.loads(from_route["ordered_stop_ids"]) if from_route else []
                 newly_added_stops = [s for s in bus_stops if s not in orig_route_stops]
                 if origin_stop_id and origin_stop_id not in orig_route_stops and origin_stop_id not in newly_added_stops:
@@ -947,7 +964,7 @@ class AdminMLEngine:
                     SET assigned_route_id = ?,
                         active_route_name = ?,
                         stops_json = ?,
-                        current_stop_index = 0,
+                        current_stop_index = ?,
                         dispatch_assignment_json = ?,
                         completed_trip_json = NULL,
                         past_route_stops = ?,
@@ -964,9 +981,10 @@ class AdminMLEngine:
                         rec["to_route_id"],
                         new_route_name,
                         json.dumps(bus_stops),
+                        init_idx,
                         json.dumps(dispatch_assignment),
                         json.dumps([curr_stop]),
-                        json.dumps(bus_stops),
+                        json.dumps(init_expected),
                         curr_stop,
                         next_stop,
                         new_status,
@@ -1448,6 +1466,16 @@ class AdminMLEngine:
                 )
                 d["free_seats"] = max(0, int(d["capacity"]) - int(d["sensor_occupancy"]))
                 d["discrepancy"] = int(d["sensor_occupancy"]) - int(d["ticket_occupancy"])
+                s1 = stop_map.get(d["current_stop_id"])
+                s2 = stop_map.get(d["next_stop_id"]) or s1
+                prog_val = max(0.0, min(1.0, float(d.get("segment_progress") or 0.0)))
+                if s1 and s2:
+                    d["x"] = round(float(s1["graph_x"]) + (float(s2["graph_x"]) - float(s1["graph_x"])) * prog_val, 2)
+                    d["y"] = round(float(s1["graph_y"]) + (float(s2["graph_y"]) - float(s1["graph_y"])) * prog_val, 2)
+                    d["lat"] = round(float(s1["lat"]) + (float(s2["lat"]) - float(s1["lat"])) * prog_val, 6)
+                    d["lon"] = round(float(s1["lon"]) + (float(s2["lon"]) - float(s1["lon"])) * prog_val, 6)
+                    d["lng"] = d["lon"]
+                d["progress"] = round(prog_val, 3)
                 buses.append(d)
 
             ensure_recommendation_columns(conn)

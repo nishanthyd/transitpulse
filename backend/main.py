@@ -76,7 +76,7 @@ async def queue_ticker_loop() -> None:
         tick_count += 1
         async with _db_lock:
             ps.tick_waiting_queues()
-            admin_engine.advance_buses_step(step_progress=0.05)
+            admin_engine.advance_buses_step(step_progress=0.05, dynamic_step_progress=0.22)
             if tick_count % 5 == 0:
                 admin_engine.reconcile_sensors_and_tickets()
             snapshot = _build_ws_payload() if connected_clients else None

@@ -489,6 +489,7 @@ def get_live_snapshot(db_path: str = DEFAULT_DB_PATH) -> Dict[str, Any]:
             r["ordered_stop_ids"] = json.loads(r["ordered_stop_ids"])
             routes_map[r["route_id"]] = r
 
+        stop_coords = {s["stop_id"]: s for s in stops}
         buses = [dict(b) for b in conn.execute("SELECT * FROM buses ORDER BY bus_id ASC;").fetchall()]
         for b in buses:
             b["past_route_stops"] = json.loads(b["past_route_stops"])
@@ -531,6 +532,16 @@ def get_live_snapshot(db_path: str = DEFAULT_DB_PATH) -> Dict[str, Any]:
                 else (b["expected_route_stops"][-1] if b["expected_route_stops"] else b["next_stop_id"])
             )
             b["free_seats"] = max(0, int(b["capacity"]) - int(b["sensor_occupancy"]))
+            s1 = stop_coords.get(b["current_stop_id"])
+            s2 = stop_coords.get(b["next_stop_id"]) or s1
+            prog_val = max(0.0, min(1.0, float(b.get("segment_progress") or 0.0)))
+            if s1 and s2:
+                b["x"] = round(float(s1["graph_x"]) + (float(s2["graph_x"]) - float(s1["graph_x"])) * prog_val, 2)
+                b["y"] = round(float(s1["graph_y"]) + (float(s2["graph_y"]) - float(s1["graph_y"])) * prog_val, 2)
+                b["lat"] = round(float(s1["lat"]) + (float(s2["lat"]) - float(s1["lat"])) * prog_val, 6)
+                b["lon"] = round(float(s1["lon"]) + (float(s2["lon"]) - float(s1["lon"])) * prog_val, 6)
+                b["lng"] = b["lon"]
+            b["progress"] = round(prog_val, 3)
         reqs = [
             dict(p)
             for p in conn.execute(

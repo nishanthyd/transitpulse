@@ -155,17 +155,21 @@ def test_bus_101_dynamic_reroute_via_majestic_persists():
     bus_101_done = next(b for b in live_done["buses"] if b["bus_id"] == "BUS_101")
     assert bus_101_done["dispatch_assignment"] is None
     assert bus_101_done["route_id"] == "RT_201R"
+    assert bus_101_done["route_name"] == "Arrived • Silk Board"
+    assert bus_101_done["current_stop_id"] == "STP_SLK"
+    assert bus_101_done["segment_progress"] == 0.0
     assert bus_101_done["status"] != "REROUTED"
     assert bus_101_done["completed_trip"]["final_stop_id"] == "STP_SLK"
     assert live_done["metrics"]["total_waiting"] == 0
 
-    # Advancing further ticks follows RT_201R and never loops back to STP_MAJ
+    # Advancing further ticks stays on standby at Silk Board without looping back to STP_MAJ
     for _ in range(4):
         admin_engine.advance_buses_step(step_progress=0.4)
     bus_101_later = next(
         b for b in client.get("/api/live-state").json()["buses"] if b["bus_id"] == "BUS_101"
     )
     assert bus_101_later["route_id"] == "RT_201R"
+    assert bus_101_later["current_stop_id"] == "STP_SLK"
     assert "STP_MAJ" not in bus_101_later["stops"]
 
     client.post("/api/demo/reset")
