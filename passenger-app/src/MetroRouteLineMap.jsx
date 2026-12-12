@@ -1,11 +1,20 @@
 import React from "react";
 import { formatStopName } from "./i18n.js";
 
+const LINE_CONFIG = [
+  { id: "Green", cls: "green", hex: "#16A34A", labelKey: "greenLine" },
+  { id: "Purple", cls: "purple", hex: "#7C3AED", labelKey: "purpleLine" },
+  { id: "Yellow", cls: "yellow", hex: "#EAB308", labelKey: "yellowLine" },
+  { id: "Pink", cls: "pink", hex: "#EC4899", labelKey: "pinkLine" },
+];
+
 export default function MetroRouteLineMap({
   activeLine,
   onChangeLine,
-  greenStations,
-  purpleStations,
+  greenStations = [],
+  purpleStations = [],
+  yellowStations = [],
+  pinkStations = [],
   boardStation,
   exitStation,
   activeRouteStations = [],
@@ -16,9 +25,15 @@ export default function MetroRouteLineMap({
   lang = "en",
   t,
 }) {
-  const isPurple = activeLine === "Purple";
-  const stations = isPurple ? purpleStations : greenStations;
-  const lineHex = isPurple ? "#7C3AED" : "#16A34A";
+  const stationMap = {
+    Green: greenStations,
+    Purple: purpleStations,
+    Yellow: yellowStations,
+    Pink: pinkStations,
+  };
+  const cfg = LINE_CONFIG.find((c) => c.id === activeLine) || LINE_CONFIG[0];
+  const stations = stationMap[cfg.id] || greenStations;
+  const lineHex = cfg.hex;
 
   const activeSet = new Set(activeRouteStations || []);
   const activePairs = new Set();
@@ -32,26 +47,19 @@ export default function MetroRouteLineMap({
   return (
     <div className={embedded ? "metro-map-card embedded" : "metro-map-card"}>
       <div className="metro-line-tabs" role="tablist" aria-label={t("metroRouteMap")}>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeLine === "Green"}
-          className={`metro-line-tab green ${activeLine === "Green" ? "active" : ""}`}
-          onClick={() => onChangeLine("Green")}
-        >
-          <span className="metro-tab-dot green" />
-          <span>{t("greenLine")}</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeLine === "Purple"}
-          className={`metro-line-tab purple ${activeLine === "Purple" ? "active" : ""}`}
-          onClick={() => onChangeLine("Purple")}
-        >
-          <span className="metro-tab-dot purple" />
-          <span>{t("purpleLine")}</span>
-        </button>
+        {LINE_CONFIG.map((line) => (
+          <button
+            key={line.id}
+            type="button"
+            role="tab"
+            aria-selected={cfg.id === line.id}
+            className={`metro-line-tab ${line.cls} ${cfg.id === line.id ? "active" : ""}`}
+            onClick={() => onChangeLine(line.id)}
+          >
+            <span className={`metro-tab-dot ${line.cls}`} />
+            <span>{t(line.labelKey)}</span>
+          </button>
+        ))}
       </div>
 
       <div className="metro-tap-hint">
@@ -61,7 +69,7 @@ export default function MetroRouteLineMap({
       </div>
 
       <div
-        className={`metro-vertical-track ${isPurple ? "purple" : "green"}`}
+        className={`metro-vertical-track ${cfg.cls}`}
         style={{ "--line-color": lineHex }}
       >
         {stations.map((st, idx) => {
@@ -80,7 +88,7 @@ export default function MetroRouteLineMap({
           return (
             <button
               type="button"
-              key={`${activeLine}-${st.name}`}
+              key={`${cfg.id}-${st.name}`}
               className={`metro-track-row ${isFrom || isTo ? "endpoint" : ""} ${
                 isInSegment ? "in-segment" : ""
               }`}

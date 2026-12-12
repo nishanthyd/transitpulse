@@ -25,10 +25,15 @@ import MetroRouteLineMap from "./MetroRouteLineMap.jsx";
 import {
   computeLocalMetroFallback,
   enrichBusStop,
+  FALLBACK_ROUTES,
   FALLBACK_STOPS,
+  getScopedDestBusStops,
+  getScopedMetroOptions,
   getUniqueMetroItems,
   GREEN_LINE_STATIONS,
+  PINK_LINE_STATIONS,
   PURPLE_LINE_STATIONS,
+  YELLOW_LINE_STATIONS,
 } from "./transitFallbackData.js";
 
 const STORAGE_KEY = "tp_passenger_request_id";
@@ -77,7 +82,19 @@ function formatStopwatch(totalSeconds) {
 }
 
 function lineClassFor(lineName) {
-  return String(lineName || "").toLowerCase().includes("purple") ? "purple" : "green";
+  const low = String(lineName || "").toLowerCase();
+  if (low.includes("purple")) return "purple";
+  if (low.includes("yellow")) return "yellow";
+  if (low.includes("pink")) return "pink";
+  return "green";
+}
+
+function lineHexFor(lineName) {
+  const cls = lineClassFor(lineName);
+  if (cls === "purple") return "#7c3aed";
+  if (cls === "yellow") return "#eab308";
+  if (cls === "pink") return "#ec4899";
+  return "#16a34a";
 }
 
 function MetroStationTrail({ metro, lang, t }) {
@@ -93,11 +110,9 @@ function MetroStationTrail({ metro, lang, t }) {
         const isBoard = idx === 0;
         const isExit = idx === stations.length - 1;
         const isInterchange = idx === interchangeIdx;
-        const usePurple =
-          interchangeIdx >= 0 && idx > interchangeIdx
-            ? String(metro.exit_line || "").toLowerCase().includes("purple")
-            : String(metro.board_line || "").toLowerCase().includes("purple");
-        const dotColor = usePurple ? "#9333ea" : "#16a34a";
+        const activeLine =
+          interchangeIdx >= 0 && idx > interchangeIdx ? metro.exit_line : metro.board_line;
+        const dotColor = lineHexFor(activeLine);
 
         return (
           <div key={`${st}-${idx}`} className="metro-trail-step">
@@ -188,9 +203,12 @@ export default function App() {
   const [profileModalOpen, setProfileModalOpen] = useState(false);
 
   const [stops, setStops] = useState(FALLBACK_STOPS);
+  const [routes, setRoutes] = useState(FALLBACK_ROUTES);
   const [metroCatalog, setMetroCatalog] = useState({
     green_line: GREEN_LINE_STATIONS,
     purple_line: PURPLE_LINE_STATIONS,
+    yellow_line: YELLOW_LINE_STATIONS,
+    pink_line: PINK_LINE_STATIONS,
   });
   const [originStopId, setOriginStopId] = useState("STP_BSG");
   const [destStopId, setDestStopId] = useState("STP_IND");
@@ -210,6 +228,7 @@ export default function App() {
   const [stationsOpen, setStationsOpen] = useState(false);
   const [lineMapOpen, setLineMapOpen] = useState(false);
   const [activeMetroLine, setActiveMetroLine] = useState("Green");
+  const [metroLineScopePinned, setMetroLineScopePinned] = useState(false);
   const [metroTapStep, setMetroTapStep] = useState("from");
   const [pendingMetroFrom, setPendingMetroFrom] = useState(null);
   const [metroToast, setMetroToast] = useState(null);
@@ -237,10 +256,16 @@ export default function App() {
       if (Array.isArray(snap.stops) && snap.stops.length > 0) {
         setStops([...snap.stops]);
       }
+      const liveRoutes = snap.routes || snap.admin_overview?.routes;
+      if (Array.isArray(liveRoutes) && liveRoutes.length > 0) {
+        setRoutes([...liveRoutes]);
+      }
       if (snap.metro_stations?.green_line && snap.metro_stations?.purple_line) {
         setMetroCatalog({
           green_line: snap.metro_stations.green_line,
           purple_line: snap.metro_stations.purple_line,
+          yellow_line: snap.metro_stations.yellow_line || YELLOW_LINE_STATIONS,
+          pink_line: snap.metro_stations.pink_line || PINK_LINE_STATIONS,
         });
       }
 
@@ -317,6 +342,8 @@ export default function App() {
           setMetroCatalog({
             green_line: cat.green_line,
             purple_line: cat.purple_line,
+            yellow_line: cat.yellow_line || YELLOW_LINE_STATIONS,
+            pink_line: cat.pink_line || PINK_LINE_STATIONS,
           });
         }
       })
@@ -451,9 +478,17 @@ export default function App() {
   const openMetroPage = (metroObj) => {
     if (!metroObj) return;
     setMetroPageData(metroObj);
+    const bLow = String(metroObj.board_line || "").toLowerCase();
     setActiveMetroLine(
-      String(metroObj.board_line || "").toLowerCase().includes("purple") ? "Purple" : "Green"
+      bLow.includes("purple")
+        ? "Purple"
+        : bLow.includes("yellow")
+        ? "Yellow"
+        : bLow.includes("pink")
+        ? "Pink"
+        : "Green"
     );
+    setMetroLineScopePinned(false);
     setMetroTapStep("from");
     setPendingMetroFrom(metroObj.board_station || null);
     setStationsOpen(false);
@@ -543,9 +578,19 @@ export default function App() {
   const handleOriginChange = (newOrigin) => {
     setOriginStopId(newOrigin);
     setRequestMode("MANUAL_SELECT");
-    if (newOrigin === destStopId) {
-      const alt = stops.find((s) => s.stop_id !== newOrigin);
-      if (alt) setDestStopId(alt.stop_id);
+    const matchingRoutes = routes.filter(
+      (rt) => Array.isArray(rt.ordered_stop_ids) && rt.ordered_stop_ids.includes(newOrigin)
+    );
+    const reachableIds = new Set();
+    for (const rt of matchingRoutes) {
+      for (const sid of rt.ordered_stop_ids || []) {
+        if (sid !== newOrigin) reachableIds.add(sid);
+      }
+    }
+    if (newOrigin === destStopId || (reachableIds.size > 0 && !reachableIds.has(destStopId))) {
+      const nextDest =
+        Array.from(reachableIds)[0] || stops.find((s) => s.stop_id !== newOrigin)?.stop_id;
+      if (nextDest) setDestStopId(nextDest);
     }
   };
 
@@ -558,12 +603,8 @@ export default function App() {
       try {
         const res = await passengerApi.locateStop(lat, lon);
         const matched = res.stop;
-        setOriginStopId(matched.stop_id);
+        handleOriginChange(matched.stop_id);
         setRequestMode("LIVE_GPS");
-        if (matched.stop_id === destStopId) {
-          const alt = stops.find((s) => s.stop_id !== matched.stop_id);
-          if (alt) setDestStopId(alt.stop_id);
-        }
         const stopDisplay = formatStopName(matched.name, lang);
         setNotice(
           res.fallback_used
@@ -735,8 +776,46 @@ export default function App() {
   };
 
   const showLoginScreen = !user || editingProfile;
-  const busStopItems = useMemo(() => stops.map(enrichBusStop), [stops]);
+  const liveStopRoutesMap = useMemo(() => {
+    const map = {};
+    for (const rt of routes || []) {
+      for (const sid of rt.ordered_stop_ids || []) {
+        if (!map[sid]) map[sid] = [];
+        if (rt.route_code && !map[sid].includes(rt.route_code)) {
+          map[sid].push(rt.route_code);
+        }
+      }
+    }
+    return map;
+  }, [routes]);
+  const busStopItems = useMemo(
+    () => stops.map((s) => enrichBusStop(s, liveStopRoutesMap)),
+    [stops, liveStopRoutesMap]
+  );
+  const destBusStopItems = useMemo(
+    () => getScopedDestBusStops(busStopItems, routes, originStopId),
+    [busStopItems, routes, originStopId]
+  );
   const metroStationItems = useMemo(() => getUniqueMetroItems(metroCatalog), [metroCatalog]);
+  const scopedFromMetroItems = useMemo(
+    () =>
+      metroLineScopePinned
+        ? getScopedMetroOptions(metroStationItems, {
+            activeLine: activeMetroLine,
+            linePinned: true,
+          })
+        : metroStationItems,
+    [metroStationItems, metroLineScopePinned, activeMetroLine]
+  );
+  const scopedToMetroItems = useMemo(
+    () =>
+      getScopedMetroOptions(metroStationItems, {
+        fromStation: metroPageData?.board_station,
+        activeLine: activeMetroLine,
+        linePinned: metroLineScopePinned,
+      }),
+    [metroStationItems, metroPageData?.board_station, activeMetroLine, metroLineScopePinned]
+  );
   const targetOrigin = activeStatus?.origin_stop_id || originStopId;
   const targetDest = activeStatus?.dest_stop_id || destStopId;
   const localMetroFallback = computeLocalMetroFallback(targetOrigin, targetDest);
@@ -895,7 +974,8 @@ export default function App() {
               <div>
                 <label className="field-label">{t("fromLabel")}</label>
                 <StopAutocomplete
-                  items={metroStationItems}
+                  items={scopedFromMetroItems}
+                  allItems={metroStationItems}
                   valueId={metroPageData.board_station}
                   excludeId={metroPageData.exit_station}
                   onSelect={(stationName) =>
@@ -915,7 +995,8 @@ export default function App() {
               <div>
                 <label className="field-label">{t("toLabel")}</label>
                 <StopAutocomplete
-                  items={metroStationItems}
+                  items={scopedToMetroItems}
+                  allItems={metroStationItems}
                   valueId={metroPageData.exit_station}
                   excludeId={metroPageData.board_station}
                   onSelect={(stationName) =>
@@ -944,6 +1025,8 @@ export default function App() {
                   <span className="metro-toggle-dots" aria-hidden="true">
                     <span className="metro-dot green" />
                     <span className="metro-dot purple" />
+                    <span className="metro-dot yellow" />
+                    <span className="metro-dot pink" />
                   </span>
                   <span>{t("viewMetroLineMap")}</span>
                 </span>
@@ -953,9 +1036,14 @@ export default function App() {
               {lineMapOpen && (
                 <MetroRouteLineMap
                   activeLine={activeMetroLine}
-                  onChangeLine={setActiveMetroLine}
+                  onChangeLine={(ln) => {
+                    setActiveMetroLine(ln);
+                    setMetroLineScopePinned(true);
+                  }}
                   greenStations={metroCatalog.green_line}
                   purpleStations={metroCatalog.purple_line}
+                  yellowStations={metroCatalog.yellow_line}
+                  pinkStations={metroCatalog.pink_line}
                   boardStation={metroPageData.board_station}
                   exitStation={metroPageData.exit_station}
                   activeRouteStations={metroPageData.stations || []}
@@ -975,21 +1063,9 @@ export default function App() {
             </div>
             <div className="metro-summary-meta">
               <span className="metro-line-pill">
-                <span
-                  className={`metro-dot ${
-                    String(metroPageData.board_line || "").toLowerCase().includes("purple")
-                      ? "purple"
-                      : "green"
-                  }`}
-                />
+                <span className={`metro-dot ${lineClassFor(metroPageData.board_line)}`} />
                 {metroPageData.needs_interchange && (
-                  <span
-                    className={`metro-dot ${
-                      String(metroPageData.exit_line || "").toLowerCase().includes("purple")
-                        ? "purple"
-                        : "green"
-                    }`}
-                  />
+                  <span className={`metro-dot ${lineClassFor(metroPageData.exit_line)}`} />
                 )}
                 <span>{formatLineSummary(metroPageData, lang)}</span>
               </span>
@@ -1274,7 +1350,8 @@ export default function App() {
           <div>
             <label className="field-label">{t("toLabel")}</label>
             <StopAutocomplete
-              items={busStopItems}
+              items={destBusStopItems}
+              allItems={busStopItems}
               valueId={destStopId}
               excludeId={originStopId}
               onSelect={(sid) => setDestStopId(sid)}

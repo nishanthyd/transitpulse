@@ -316,6 +316,11 @@ def select_best_bus_and_route(
         # Penalize buses that cannot accommodate all waiting passengers
         if cand["free_seats"] < needed_seats:
             score -= 35.0
+        # Prefer buses already operating on the requested origin -> destination corridor
+        if cand["serves_origin"] and cand["serves_dest"]:
+            score += 6.0
+        elif cand["serves_origin"]:
+            score += 2.5
         # Slight physics precision tie-breaker on exact live distance & seat margin
         score += max(0.0, 4.0 - cand["distance_to_origin"] * 0.45) + cand["route_overlap"] * 3.0
         cand["ml_score"] = round(max(10.0, min(99.0, score)), 1)

@@ -67,7 +67,12 @@ def test_locate_fallback_and_passenger_api_lifecycle():
     # Health & stops
     assert client.get("/api/health").status_code == 200
     stops = client.get("/api/stops").json()
-    assert len(stops) == 17
+    assert len(stops) == 36
+    # Corridor-scoped stops for STP_EC1 returns only connected corridor stops (including Electronic City Phase 2)
+    ec1_dests = client.get("/api/stops", params={"origin_stop_id": "STP_EC1"}).json()
+    ec1_ids = {s["stop_id"] for s in ec1_dests}
+    assert "STP_EC2" in ec1_ids and "STP_SLK_JNC" in ec1_ids
+    assert "STP_VJN" not in ec1_ids
 
     # GPS near Silk Board
     loc_slk = client.post("/api/passenger/locate", json={"lat": 12.9177, "lon": 77.6238}).json()
@@ -134,5 +139,5 @@ def test_locate_fallback_and_passenger_api_lifecycle():
     # WebSocket /ws/live initial snapshot
     with client.websocket_connect("/ws/live") as ws:
         snap = ws.receive_json()
-        assert len(snap["stops"]) == 17
-        assert len(snap["buses"]) == 20
+        assert len(snap["stops"]) == 36
+        assert len(snap["buses"]) == 32

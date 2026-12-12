@@ -4,6 +4,7 @@ import { filterBilingualPlaces } from "./transitFallbackData.js";
 
 export default function StopAutocomplete({
   items,
+  allItems = null,
   valueId,
   excludeId = null,
   onSelect,
@@ -18,8 +19,8 @@ export default function StopAutocomplete({
   t,
 }) {
   const selectedItem = useMemo(
-    () => (items || []).find((it) => it.id === valueId) || null,
-    [items, valueId]
+    () => (allItems || items || []).find((it) => it.id === valueId) || null,
+    [allItems, items, valueId]
   );
 
   const displayLabel = useMemo(() => {
@@ -216,17 +217,18 @@ export default function StopAutocomplete({
                   <div className="autocomplete-opt-badges">
                     {mode === "metro" && Array.isArray(item.lines) ? (
                       item.lines.map((ln) => {
-                        const isPurple = ln.toLowerCase().includes("purple");
-                        const lineText = t
-                          ? isPurple
-                            ? t("purpleShort")
-                            : t("greenShort")
-                          : ln.replace(" Line", "");
+                        const low = ln.toLowerCase();
+                        const dotCls = low.includes("purple")
+                          ? "purple"
+                          : low.includes("yellow")
+                          ? "yellow"
+                          : low.includes("pink")
+                          ? "pink"
+                          : "green";
+                        const lineText = t ? t(`${dotCls}Short`) : ln.replace(" Line", "");
                         return (
                           <span key={ln} className="autocomplete-line-badge">
-                            <span
-                              className={`metro-dot ${isPurple ? "purple" : "green"}`}
-                            />
+                            <span className={`metro-dot ${dotCls}`} />
                             <span>{lineText}</span>
                           </span>
                         );

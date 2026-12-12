@@ -93,9 +93,9 @@ def test_metro_fallback_low_vs_high_load_banashankari_to_indiranagar():
     assert alt["fare"] >= 40
     assert alt["eta_mins"] > 0
 
-    # (c) Unmapped stop (Silk Board) -> None even when crowded
+    # (c) Unmapped stop (Marathahalli) -> None even when crowded
     assert (
-        get_metro_alternative("STP_SLK", "STP_IND", crowded_buses, routes, waiting_count_on_corridor=5)
+        get_metro_alternative("STP_MRT", "STP_IND", crowded_buses, routes, waiting_count_on_corridor=5)
         is None
     )
 
@@ -152,12 +152,38 @@ def test_metro_check_endpoint_with_waiting_corridor_gate():
     res1 = client.get("/api/metro/check", params={"origin": "STP_BSK", "dest": "STP_IND"})
     assert res1.json()["available"] is False
 
-    # Verify /api/metro/stations catalog & newly added Green/Purple stations
+    # Verify /api/metro/stations catalog & Green/Purple/Yellow/Pink stations
     cat = client.get("/api/metro/stations").json()
     green_names = [s["name"] for s in cat["green_line"]]
     purple_names = [s["name"] for s in cat["purple_line"]]
+    yellow_names = [s["name"] for s in cat["yellow_line"]]
+    pink_names = [s["name"] for s in cat["pink_line"]]
     assert "Nagasandra" in green_names and "Yeshwantpur" in green_names and "Malleswaram" in green_names and "Silk Institute" in green_names
     assert "Challaghatta" in purple_names and "Kengeri" in purple_names and "Whitefield (Kadugodi)" in purple_names
+    assert "RV Road" in yellow_names and "Jayadeva Hospital" in yellow_names and "Bommasandra" in yellow_names
+    assert "Kalena Agrahara" in pink_names and "MG Road" in pink_names and "Nagawara" in pink_names
+
+    # Line-scoped filtering: single-line Pink station shows only Pink stations; interchange Jayadeva shows Yellow + Pink
+    pink_scoped = client.get("/api/metro/stations", params={"from_station": "Tavarekere"}).json()["scoped_stations"]
+    assert all(s["lines"] == ["Pink Line"] or "Pink Line" in s["lines"] for s in pink_scoped)
+    assert all("Pink Line" in s["lines"] for s in pink_scoped)
+    jay_scoped = client.get("/api/metro/stations", params={"from_station": "Jayadeva Hospital"}).json()["scoped_stations"]
+    assert any("Yellow Line" in s["lines"] for s in jay_scoped)
+    assert any("Pink Line" in s["lines"] for s in jay_scoped)
+    assert not any(s["lines"] == ["Green Line"] for s in jay_scoped)
+
+    # Yellow -> Pink interchange via Jayadeva Hospital (Bommanahalli -> Dairy Circle)
+    res_yp = client.get(
+        "/api/metro/check",
+        params={"origin": "STP_BMH", "dest": "STP_DRY", "include_even_if_uncrowded": "true"},
+    )
+    assert res_yp.status_code == 200
+    alt_yp = res_yp.json()["metro_alternative"]
+    assert alt_yp["board_station"] == "Bommanahalli"
+    assert alt_yp["exit_station"] == "Dairy Circle"
+    assert alt_yp["interchange"] == "Jayadeva Hospital"
+    assert alt_yp["board_line"] == "Yellow Line"
+    assert alt_yp["exit_line"] == "Pink Line"
 
     # Kengeri TTMC -> Whitefield ITPL on Purple Line (no interchange)
     res_pw = client.get(

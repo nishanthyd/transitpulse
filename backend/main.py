@@ -148,9 +148,18 @@ def health() -> dict:
 
 
 @app.get("/api/stops")
-async def get_stops() -> list[dict]:
+async def get_stops(origin_stop_id: Optional[str] = None) -> list[dict]:
     async with _db_lock:
+        if origin_stop_id:
+            return ps.list_reachable_stops(origin_stop_id)
         return ps.list_stops_with_urgency()
+
+
+@app.get("/api/routes")
+async def get_routes(origin_stop_id: Optional[str] = None) -> list[dict]:
+    async with _db_lock:
+        ps.ensure_db_initialized()
+        return ps.list_routes_for_origin(origin_stop_id)
 
 
 @app.post("/api/passenger/locate")
@@ -161,8 +170,11 @@ async def locate_stop(payload: LocateRequest) -> dict:
 
 @app.get("/api/metro")
 @app.get("/api/metro/stations")
-async def get_metro_stations() -> dict:
-    return metro_fallback.get_metro_catalog()
+async def get_metro_stations(
+    from_station: Optional[str] = None,
+    line: Optional[str] = None,
+) -> dict:
+    return metro_fallback.get_metro_catalog(from_station=from_station, line=line)
 
 
 @app.get("/api/metro/check")

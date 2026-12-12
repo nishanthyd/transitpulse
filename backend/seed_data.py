@@ -23,7 +23,28 @@ STOPS_SEED: List[Tuple[str, str, str, float, float, float, float, int, float, st
     ("STP_KNG", "Kengeri TTMC", "South-West Bengaluru", 12.9080, 77.4765, 65.0, 355.0, 0, 0.0, "ONLINE"),
     ("STP_KRP", "KR Puram", "East Bengaluru", 12.9999, 77.6776, 685.0, 105.0, 0, 0.0, "ONLINE"),
     ("STP_WFD", "Whitefield ITPL", "Far East Bengaluru", 12.9852, 77.7365, 825.0, 165.0, 0, 0.0, "ONLINE"),
-    ("STP_ECY", "Electronic City", "South-East Bengaluru", 12.8452, 77.6602, 665.0, 475.0, 0, 0.0, "ONLINE"),
+    ("STP_ECY", "Electronic City", "South-East Bengaluru", 12.8452, 77.6602, 665.0, 440.0, 0, 0.0, "ONLINE"),
+    # Yellow Line Corridor Feeder Stops
+    ("STP_BTM", "BTM Layout 2nd Stage", "Yellow Corridor", 12.9166, 77.6101, 435.0, 430.0, 0, 0.0, "ONLINE"),
+    ("STP_SLK_JNC", "Central Silk Board Junction", "Yellow Corridor", 12.9177, 77.6248, 515.0, 445.0, 0, 0.0, "ONLINE"),
+    ("STP_BMH", "Bommanahalli", "Yellow Corridor", 12.9016, 77.6238, 525.0, 472.0, 0, 0.0, "ONLINE"),
+    ("STP_KDL", "Kudlu Gate", "Yellow Corridor", 12.8856, 77.6410, 565.0, 475.0, 0, 0.0, "ONLINE"),
+    ("STP_HSR", "Hosa Road", "Yellow Corridor", 12.8690, 77.6545, 605.0, 470.0, 0, 0.0, "ONLINE"),
+    ("STP_EC1", "Electronic City Phase 1", "Yellow Corridor", 12.8452, 77.6602, 635.0, 462.0, 0, 0.0, "ONLINE"),
+    ("STP_EC2", "Electronic City Phase 2", "Yellow Corridor", 12.8388, 77.6780, 725.0, 468.0, 0, 0.0, "ONLINE"),
+    ("STP_BMD", "Bommasandra Industrial Area", "Yellow Corridor", 12.8085, 77.6960, 795.0, 480.0, 0, 0.0, "ONLINE"),
+    # Pink Line Corridor Feeder Stops
+    ("STP_KLN", "Kalena Agrahara", "Pink Corridor", 12.8742, 77.5960, 365.0, 480.0, 0, 0.0, "ONLINE"),
+    ("STP_HLM", "Hulimavu Gate", "Pink Corridor", 12.8810, 77.5990, 370.0, 456.0, 0, 0.0, "ONLINE"),
+    ("STP_IMB", "IIMB Bannerghatta Road", "Pink Corridor", 12.8958, 77.6022, 375.0, 432.0, 0, 0.0, "ONLINE"),
+    ("STP_JPN4", "JP Nagar 4th Phase", "Pink Corridor", 12.9055, 77.6010, 378.0, 408.0, 0, 0.0, "ONLINE"),
+    ("STP_JYD", "Jayadeva Hospital", "Pink Corridor", 12.9166, 77.6001, 385.0, 382.0, 0, 0.0, "ONLINE"),
+    ("STP_DRY", "Dairy Circle", "Pink Corridor", 12.9368, 77.6035, 388.0, 332.0, 0, 0.0, "ONLINE"),
+    ("STP_LNG", "Langford Town", "Pink Corridor", 12.9570, 77.6010, 375.0, 255.0, 0, 0.0, "ONLINE"),
+    ("STP_SHV_BUS", "Shivajinagar Bus Station", "Pink Corridor", 12.9857, 77.6047, 422.0, 130.0, 0, 0.0, "ONLINE"),
+    ("STP_CNT", "Bangalore Cantonment", "Pink Corridor", 12.9935, 77.5990, 405.0, 92.0, 0, 0.0, "ONLINE"),
+    ("STP_TNR", "Tannery Road", "Pink Corridor", 13.0098, 77.6120, 448.0, 72.0, 0, 0.0, "ONLINE"),
+    ("STP_NGW", "Nagawara Junction", "Pink Corridor", 13.0445, 77.6200, 495.0, 46.0, 0, 0.0, "ONLINE"),
 ]
 
 ROUTES_SEED: List[Tuple[str, str, str, List[str], int, int, float]] = [
@@ -117,9 +138,72 @@ ROUTES_SEED: List[Tuple[str, str, str, List[str], int, int, float]] = [
         1,
         58.0,
     ),
+    (
+        "RT_356CW",
+        "356CW",
+        "Banashankari – Jayadeva Hospital – Central Silk Board – Electronic City – Bommasandra",
+        ["STP_BSK", "STP_JYD", "STP_BTM", "STP_SLK_JNC", "STP_BMH", "STP_KDL", "STP_HSR", "STP_EC1", "STP_EC2", "STP_BMD"],
+        2,
+        2,
+        56.0,
+    ),
+    (
+        "RT_365",
+        "365",
+        "Majestic – Langford Town – Dairy Circle – Jayadeva Hospital – IIMB – Kalena Agrahara",
+        ["STP_MAJ", "STP_LNG", "STP_DRY", "STP_JYD", "STP_JPN4", "STP_IMB", "STP_HLM", "STP_KLN"],
+        2,
+        2,
+        49.0,
+    ),
+    (
+        "RT_366",
+        "366",
+        "Shivajinagar – MG Road – Dairy Circle – Jayadeva Hospital – Kalena Agrahara",
+        ["STP_SHV_BUS", "STP_MGR", "STP_DRY", "STP_JYD", "STP_IMB", "STP_HLM", "STP_KLN"],
+        1,
+        1,
+        44.0,
+    ),
+    (
+        "RT_500CA",
+        "500CA",
+        "Hebbal – Nagawara – KR Puram – Marathahalli – Central Silk Board – BTM – Jayadeva",
+        ["STP_HBL", "STP_NGW", "STP_KRP", "STP_MRT", "STP_SLK", "STP_SLK_JNC", "STP_BTM", "STP_JYD"],
+        2,
+        2,
+        64.0,
+    ),
+    (
+        "RT_G3",
+        "G-3",
+        "MG Road – Langford Town – Koramangala – Silk Board – Electronic City Phase 1 & 2",
+        ["STP_MGR", "STP_LNG", "STP_KRM", "STP_SLK", "STP_SLK_JNC", "STP_EC1", "STP_EC2"],
+        1,
+        1,
+        53.0,
+    ),
+    (
+        "RT_290E",
+        "290E",
+        "Shivajinagar – Cantonment – Tannery Road – Nagawara Junction – Hebbal",
+        ["STP_SHV_BUS", "STP_SHV", "STP_CNT", "STP_TNR", "STP_NGW", "STP_HBL"],
+        2,
+        2,
+        45.0,
+    ),
+    (
+        "RT_MF12",
+        "MF-12",
+        "BTM Layout – Central Silk Board – Bommanahalli – Kudlu Gate – Hosa Road – Electronic City",
+        ["STP_BTM", "STP_SLK_JNC", "STP_BMH", "STP_KDL", "STP_HSR", "STP_ECY", "STP_EC1"],
+        2,
+        2,
+        51.0,
+    ),
 ]
 
-# 20 buses across 10 BMTC corridors (keeping BUS_101..BUS_112 intact and adding BUS_113..BUS_120)
+# 32 buses across 17 BMTC corridors (keeping BUS_101..BUS_120 intact and adding BUS_121..BUS_132)
 BUSES_SEED = [
     # RT_201R (5 under-loaded donor buses)
     ("BUS_101", "KA-01-F-101", "RT_201R", 60, "STP_BSK", "STP_JYN", 0.35, "FORWARD", 18, 18, ["STP_BSK"], ["STP_JYN", "STP_KRM", "STP_IND"], None, "IN_TRANSIT"),
@@ -151,6 +235,25 @@ BUSES_SEED = [
     ("BUS_119", "KA-01-F-119", "RT_401K", 60, "STP_VJN", "STP_YPR", 0.45, "FORWARD", 27, 27, ["STP_KNG", "STP_VJN"], ["STP_YPR", "STP_HBL"], None, "IN_TRANSIT"),
     # RT_MF5 (1 Metro feeder Whitefield/KR Puram)
     ("BUS_120", "KA-01-F-120", "RT_MF5", 60, "STP_KRP", "STP_MRT", 0.60, "FORWARD", 48, 48, ["STP_IND", "STP_KRP"], ["STP_MRT", "STP_WFD"], None, "IN_TRANSIT"),
+    # RT_356CW (2 Yellow corridor buses)
+    ("BUS_121", "KA-01-F-121", "RT_356CW", 60, "STP_SLK_JNC", "STP_BMH", 0.30, "FORWARD", 36, 36, ["STP_BSK", "STP_JYD", "STP_BTM", "STP_SLK_JNC"], ["STP_BMH", "STP_KDL", "STP_HSR", "STP_EC1", "STP_EC2", "STP_BMD"], None, "IN_TRANSIT"),
+    ("BUS_122", "KA-01-F-122", "RT_356CW", 60, "STP_EC1", "STP_EC2", 0.50, "FORWARD", 42, 42, ["STP_SLK_JNC", "STP_BMH", "STP_KDL", "STP_HSR", "STP_EC1"], ["STP_EC2", "STP_BMD"], None, "IN_TRANSIT"),
+    # RT_365 (2 Pink corridor Bannerghatta buses)
+    ("BUS_123", "KA-01-F-123", "RT_365", 60, "STP_DRY", "STP_JYD", 0.40, "FORWARD", 33, 33, ["STP_MAJ", "STP_LNG", "STP_DRY"], ["STP_JYD", "STP_JPN4", "STP_IMB", "STP_HLM", "STP_KLN"], None, "IN_TRANSIT"),
+    ("BUS_124", "KA-01-F-124", "RT_365", 60, "STP_IMB", "STP_HLM", 0.25, "FORWARD", 28, 28, ["STP_JYD", "STP_JPN4", "STP_IMB"], ["STP_HLM", "STP_KLN"], None, "IN_TRANSIT"),
+    # RT_366 (1 Pink corridor Shivajinagar-Kalena Agrahara bus)
+    ("BUS_125", "KA-01-F-125", "RT_366", 60, "STP_MGR", "STP_DRY", 0.35, "FORWARD", 35, 35, ["STP_SHV_BUS", "STP_MGR"], ["STP_DRY", "STP_JYD", "STP_IMB", "STP_HLM", "STP_KLN"], None, "IN_TRANSIT"),
+    # RT_500CA (2 ORR-Silk Board-Jayadeva buses)
+    ("BUS_126", "KA-01-F-126", "RT_500CA", 60, "STP_NGW", "STP_KRP", 0.45, "FORWARD", 44, 44, ["STP_HBL", "STP_NGW"], ["STP_KRP", "STP_MRT", "STP_SLK", "STP_SLK_JNC", "STP_BTM", "STP_JYD"], None, "IN_TRANSIT"),
+    ("BUS_127", "KA-01-F-127", "RT_500CA", 60, "STP_BTM", "STP_JYD", 0.20, "FORWARD", 39, 39, ["STP_MRT", "STP_SLK", "STP_SLK_JNC", "STP_BTM"], ["STP_JYD"], None, "IN_TRANSIT"),
+    # RT_G3 (1 Central-Electronic City bus)
+    ("BUS_128", "KA-01-F-128", "RT_G3", 60, "STP_LNG", "STP_KRM", 0.55, "FORWARD", 37, 37, ["STP_MGR", "STP_LNG"], ["STP_KRM", "STP_SLK", "STP_SLK_JNC", "STP_EC1", "STP_EC2"], None, "IN_TRANSIT"),
+    # RT_290E (2 North Pink corridor buses)
+    ("BUS_129", "KA-01-F-129", "RT_290E", 60, "STP_CNT", "STP_TNR", 0.30, "FORWARD", 29, 29, ["STP_SHV_BUS", "STP_SHV", "STP_CNT"], ["STP_TNR", "STP_NGW", "STP_HBL"], None, "IN_TRANSIT"),
+    ("BUS_130", "KA-01-F-130", "RT_290E", 60, "STP_TNR", "STP_NGW", 0.65, "FORWARD", 31, 31, ["STP_CNT", "STP_TNR"], ["STP_NGW", "STP_HBL"], None, "IN_TRANSIT"),
+    # RT_MF12 (2 Yellow Line Metro Feeder buses)
+    ("BUS_131", "KA-01-F-131", "RT_MF12", 60, "STP_BMH", "STP_KDL", 0.40, "FORWARD", 24, 24, ["STP_BTM", "STP_SLK_JNC", "STP_BMH"], ["STP_KDL", "STP_HSR", "STP_ECY", "STP_EC1"], None, "IN_TRANSIT"),
+    ("BUS_132", "KA-01-F-132", "RT_MF12", 60, "STP_HSR", "STP_ECY", 0.50, "FORWARD", 26, 26, ["STP_SLK_JNC", "STP_BMH", "STP_KDL", "STP_HSR"], ["STP_ECY", "STP_EC1"], None, "IN_TRANSIT"),
 ]
 
 

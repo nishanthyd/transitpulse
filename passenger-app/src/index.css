@@ -550,6 +550,14 @@ button {
   background: #9333ea;
 }
 
+.metro-dot.yellow {
+  background: #eab308;
+}
+
+.metro-dot.pink {
+  background: #ec4899;
+}
+
 .metro-trail {
   margin-top: 8px;
   padding-left: 8px;
@@ -1060,6 +1068,14 @@ button {
   background: #7c3aed;
 }
 
+.metro-tab-dot.yellow {
+  background: #eab308;
+}
+
+.metro-tab-dot.pink {
+  background: #ec4899;
+}
+
 .metro-line-tab.green.active {
   background: rgba(22, 163, 74, 0.14);
   border-color: #16a34a;
@@ -1072,12 +1088,32 @@ button {
   color: #7c3aed;
 }
 
+.metro-line-tab.yellow.active {
+  background: rgba(234, 179, 8, 0.16);
+  border-color: #eab308;
+  color: #a16207;
+}
+
+.metro-line-tab.pink.active {
+  background: rgba(236, 72, 153, 0.14);
+  border-color: #ec4899;
+  color: #db2777;
+}
+
 [data-theme="dark"] .metro-line-tab.green.active {
   color: #4ade80;
 }
 
 [data-theme="dark"] .metro-line-tab.purple.active {
   color: #c4b5fd;
+}
+
+[data-theme="dark"] .metro-line-tab.yellow.active {
+  color: #facc15;
+}
+
+[data-theme="dark"] .metro-line-tab.pink.active {
+  color: #f472b6;
 }
 
 .metro-tap-hint {
@@ -1100,6 +1136,16 @@ button {
 .metro-vertical-track.purple {
   --rail-dim: rgba(124, 58, 237, 0.25);
   --rail-solid: #7c3aed;
+}
+
+.metro-vertical-track.yellow {
+  --rail-dim: rgba(234, 179, 8, 0.28);
+  --rail-solid: #eab308;
+}
+
+.metro-vertical-track.pink {
+  --rail-dim: rgba(236, 72, 153, 0.25);
+  --rail-solid: #ec4899;
 }
 
 .metro-track-row {

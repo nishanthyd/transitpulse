@@ -131,6 +131,46 @@ def list_stops_with_urgency(db_path: str = DEFAULT_DB_PATH) -> List[Dict[str, An
         conn.close()
 
 
+def list_routes_for_origin(
+    origin_stop_id: Optional[str] = None,
+    db_path: str = DEFAULT_DB_PATH,
+) -> List[Dict[str, Any]]:
+    """Return BMTC routes, optionally filtered to only corridors passing through origin_stop_id."""
+    conn = get_connection(db_path)
+    try:
+        rows = conn.execute("SELECT * FROM routes ORDER BY route_id ASC;").fetchall()
+    finally:
+        conn.close()
+
+    out: List[Dict[str, Any]] = []
+    for r in rows:
+        d = dict(r)
+        sids = json.loads(d["ordered_stop_ids"])
+        d["ordered_stop_ids"] = sids
+        if origin_stop_id and origin_stop_id not in sids:
+            continue
+        out.append(d)
+    return out
+
+
+def list_reachable_stops(
+    origin_stop_id: str,
+    db_path: str = DEFAULT_DB_PATH,
+) -> List[Dict[str, Any]]:
+    """Return stops directly connected to origin_stop_id along active BMTC routes."""
+    all_stops = list_stops_with_urgency(db_path)
+    matching_routes = list_routes_for_origin(origin_stop_id, db_path=db_path)
+    if not matching_routes:
+        return [s for s in all_stops if s["stop_id"] != origin_stop_id]
+
+    reachable: set = set()
+    for rt in matching_routes:
+        for sid in rt["ordered_stop_ids"]:
+            if sid != origin_stop_id:
+                reachable.add(sid)
+    return [s for s in all_stops if s["stop_id"] in reachable]
+
+
 def locate_nearest_stop(
     lat: Optional[float],
     lon: Optional[float],

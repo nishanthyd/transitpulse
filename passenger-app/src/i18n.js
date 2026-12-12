@@ -60,8 +60,12 @@ export const TRANSLATIONS = {
     stopsWord: "stops",
     greenLine: "Green Line",
     purpleLine: "Purple Line",
+    yellowLine: "Yellow Line",
+    pinkLine: "Pink Line",
     greenShort: "Green",
     purpleShort: "Purple",
+    yellowShort: "Yellow",
+    pinkShort: "Pink",
     viaWord: "via",
     tagBoard: "Board",
     tagSwitchTo: "Switch to",
@@ -167,8 +171,12 @@ export const TRANSLATIONS = {
     stopsWord: "ನಿಲ್ದಾಣಗಳು",
     greenLine: "ಹಸಿರು ಮಾರ್ಗ",
     purpleLine: "ನೇರಳೆ ಮಾರ್ಗ",
+    yellowLine: "ಹಳದಿ ಮಾರ್ಗ",
+    pinkLine: "ಗುಲಾಬಿ ಮಾರ್ಗ",
     greenShort: "ಹಸಿರು",
     purpleShort: "ನೇರಳೆ",
+    yellowShort: "ಹಳದಿ",
+    pinkShort: "ಗುಲಾಬಿ",
     viaWord: "ಮೂಲಕ",
     tagBoard: "ಹತ್ತಿ",
     tagSwitchTo: "ಬದಲಿಸಿ:",
@@ -280,6 +288,66 @@ const STOP_NAMES_KN = {
   Baiyappanahalli: "ಬೈಯಪ್ಪನಹಳ್ಳಿ",
   "KR Pura": "ಕೆ.ಆರ್. ಪುರ",
   "Whitefield (Kadugodi)": "ವೈಟ್‌ಫೀಲ್ಡ್ (ಕಾಡುಗೋಡಿ)",
+  // Yellow Line Metro & Feeder Bus Stops
+  STP_BTM: "ಬಿಟಿಎಂ ಲೇಔಟ್ 2ನೇ ಹಂತ",
+  STP_SLK_JNC: "ಸೆಂಟ್ರಲ್ ಸಿಲ್ಕ್ ಬೋರ್ಡ್ ಜಂಕ್ಷನ್",
+  STP_BMH: "ಬೊಮ್ಮನಹಳ್ಳಿ",
+  STP_KDL: "ಕುಡ್ಲು ಗೇಟ್",
+  STP_HSR: "ಹೊಸ ರಸ್ತೆ",
+  STP_EC1: "ಎಲೆಕ್ಟ್ರಾನಿಕ್ ಸಿಟಿ ಹಂತ 1",
+  STP_EC2: "ಎಲೆಕ್ಟ್ರಾನಿಕ್ ಸಿಟಿ ಹಂತ 2",
+  STP_BMD: "ಬೊಮ್ಮಸಂದ್ರ ಇಂಡಸ್ಟ್ರಿಯಲ್ ಏರಿಯಾ",
+  "BTM Layout 2nd Stage": "ಬಿಟಿಎಂ ಲೇಔಟ್ 2ನೇ ಹಂತ",
+  "Central Silk Board Junction": "ಸೆಂಟ್ರಲ್ ಸಿಲ್ಕ್ ಬೋರ್ಡ್ ಜಂಕ್ಷನ್",
+  "Electronic City Phase 1": "ಎಲೆಕ್ಟ್ರಾನಿಕ್ ಸಿಟಿ ಹಂತ 1",
+  "Electronic City Phase 2": "ಎಲೆಕ್ಟ್ರಾನಿಕ್ ಸಿಟಿ ಹಂತ 2",
+  "Bommasandra Industrial Area": "ಬೊಮ್ಮಸಂದ್ರ ಇಂಡಸ್ಟ್ರಿಯಲ್ ಏರಿಯಾ",
+  Ragigudda: "ರಾಗಿಗುಡ್ಡ",
+  "Jayadeva Hospital": "ಜಯದೇವ ಆಸ್ಪತ್ರೆ",
+  "BTM Layout": "ಬಿಟಿಎಂ ಲೇಔಟ್",
+  "Central Silk Board": "ಸೆಂಟ್ರಲ್ ಸಿಲ್ಕ್ ಬೋರ್ಡ್",
+  Bommanahalli: "ಬೊಮ್ಮನಹಳ್ಳಿ",
+  Hongasandra: "ಹೊಂಗಸಂದ್ರ",
+  "Kudlu Gate": "ಕುಡ್ಲು ಗೇಟ್",
+  Singasandra: "ಸಿಂಗಸಂದ್ರ",
+  "Hosa Road": "ಹೊಸ ರಸ್ತೆ",
+  "Beratena Agrahara": "ಬೆರಟೇನ ಅಗ್ರಹಾರ",
+  "Infosys Foundation Konappana Agrahara": "ಇನ್ಫೋಸಿಸ್ ಫೌಂಡೇಶನ್ ಕೋನಪ್ಪನ ಅಗ್ರಹಾರ",
+  "Huskur Road": "ಹುಸ್ಕೂರು ರಸ್ತೆ",
+  Hebbagodi: "ಹೆಬ್ಬಗೋಡಿ",
+  Bommasandra: "ಬೊಮ್ಮಸಂದ್ರ",
+  // Pink Line Metro & Feeder Bus Stops
+  STP_KLN: "ಕಲೇನ ಅಗ್ರಹಾರ",
+  STP_HLM: "ಹುಳಿಮಾವು ಗೇಟ್",
+  STP_IMB: "ಐಐಎಂಬಿ ಬನ್ನೇರುಘಟ್ಟ ರಸ್ತೆ",
+  STP_JPN4: "ಜೆ.ಪಿ. ನಗರ 4ನೇ ಹಂತ",
+  STP_JYD: "ಜಯದೇವ ಆಸ್ಪತ್ರೆ",
+  STP_DRY: "ಡೈರಿ ಸರ್ಕಲ್",
+  STP_LNG: "ಲ್ಯಾಂಗ್‌ಫೋರ್ಡ್ ಟೌನ್",
+  STP_SHV_BUS: "ಶಿವಾಜಿನಗರ ಬಸ್ ನಿಲ್ದಾಣ",
+  STP_CNT: "ಬೆಂಗಳೂರು ಕಂಟೋನ್ಮೆಂಟ್",
+  STP_TNR: "ಟ್ಯಾನರಿ ರಸ್ತೆ",
+  STP_NGW: "ನಾಗವಾರ ಜಂಕ್ಷನ್",
+  "Kalena Agrahara": "ಕಲೇನ ಅಗ್ರಹಾರ",
+  Hulimavu: "ಹುಳಿಮಾವು",
+  "Hulimavu Gate": "ಹುಳಿಮಾವು ಗೇಟ್",
+  IIMB: "ಐಐಎಂಬಿ",
+  "IIMB Bannerghatta Road": "ಐಐಎಂಬಿ ಬನ್ನೇರುಘಟ್ಟ ರಸ್ತೆ",
+  "JP Nagar 4th Phase": "ಜೆ.ಪಿ. ನಗರ 4ನೇ ಹಂತ",
+  Tavarekere: "ತಾವರೆಕೆರೆ",
+  "Dairy Circle": "ಡೈರಿ ಸರ್ಕಲ್",
+  Lakkasandra: "ಲಕ್ಕಸಂದ್ರ",
+  "Langford Town": "ಲ್ಯಾಂಗ್‌ಫೋರ್ಡ್ ಟೌನ್",
+  "National Military Memorial": "ನ್ಯಾಷನಲ್ ಮಿಲಿಟರಿ ಮೆಮೋರಿಯಲ್",
+  Cantonment: "ಕಂಟೋನ್ಮೆಂಟ್",
+  "Bangalore Cantonment": "ಬೆಂಗಳೂರು ಕಂಟೋನ್ಮೆಂಟ್",
+  "Shivajinagar Bus Station": "ಶಿವಾಜಿನಗರ ಬಸ್ ನಿಲ್ದಾಣ",
+  "Pottery Town": "ಪಾಟರಿ ಟೌನ್",
+  "Tannery Road": "ಟ್ಯಾನರಿ ರಸ್ತೆ",
+  Venkateshpura: "ವೆಂಕಟೇಶಪುರ",
+  Kadugondanahalli: "ಕಾಡುಗೊಂಡನಹಳ್ಳಿ",
+  Nagawara: "ನಾಗವಾರ",
+  "Nagawara Junction": "ನಾಗವಾರ ಜಂಕ್ಷನ್",
 };
 
 export function stopName(idOrName, lang = "en") {
@@ -290,12 +358,18 @@ export function stopName(idOrName, lang = "en") {
 
 export const formatStopName = stopName;
 
+function lineShortKey(lineName) {
+  const low = String(lineName || "").toLowerCase();
+  if (low.includes("purple")) return "purple";
+  if (low.includes("yellow")) return "yellow";
+  if (low.includes("pink")) return "pink";
+  return "green";
+}
+
 export function formatLineLabel(lineName, lang = "en") {
-  const isPurple = String(lineName || "").toLowerCase().includes("purple");
-  if (lang === "kn") {
-    return isPurple ? TRANSLATIONS.kn.purpleLine : TRANSLATIONS.kn.greenLine;
-  }
-  return isPurple ? TRANSLATIONS.en.purpleLine : TRANSLATIONS.en.greenLine;
+  const dict = lang === "kn" ? TRANSLATIONS.kn : TRANSLATIONS.en;
+  const k = lineShortKey(lineName);
+  return dict[`${k}Line`];
 }
 
 export function formatLineSummary(metro, lang = "en") {
@@ -304,12 +378,8 @@ export function formatLineSummary(metro, lang = "en") {
     return metro.line_summary || metro.board_line;
   }
   if (metro.needs_interchange) {
-    const bShort = String(metro.board_line || "").toLowerCase().includes("purple")
-      ? TRANSLATIONS.kn.purpleShort
-      : TRANSLATIONS.kn.greenShort;
-    const eShort = String(metro.exit_line || "").toLowerCase().includes("purple")
-      ? TRANSLATIONS.kn.purpleShort
-      : TRANSLATIONS.kn.greenShort;
+    const bShort = TRANSLATIONS.kn[`${lineShortKey(metro.board_line)}Short`];
+    const eShort = TRANSLATIONS.kn[`${lineShortKey(metro.exit_line)}Short`];
     const inter = stopName(metro.interchange || "Majestic", "kn");
     return `${bShort} → ${eShort} (${inter} ${TRANSLATIONS.kn.viaWord})`;
   }
