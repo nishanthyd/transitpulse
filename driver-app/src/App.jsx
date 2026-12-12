@@ -2,11 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, BellRing, Bus, Check, Flag, Users } from "lucide-react";
 
 const API_BASE = (
-  import.meta.env.VITE_API_URL ||
-  (typeof window !== "undefined" &&
-  (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
-    ? "http://localhost:8000"
-    : "https://transitpulse-6ccx.onrender.com")
+  import.meta.env.VITE_API_URL || "https://transitpulse-6ccx.onrender.com"
 ).replace(/\/+$/, "");
 const WS_BASE = API_BASE.replace(/^http/, "ws");
 const WS_URL = `${WS_BASE}/ws/live`;
@@ -14,9 +10,14 @@ const WS_URL = `${WS_BASE}/ws/live`;
 const MAP_W = 880;
 const MAP_H = 500;
 
-function buildPoints(ids, stopMap) {
+function resolveStopObj(idOrName, stopById, stopByName) {
+  if (!idOrName) return null;
+  return stopById[idOrName] || stopByName[String(idOrName).trim().toLowerCase()] || null;
+}
+
+function buildPoints(ids, stopById, stopByName) {
   return ids
-    .map((id) => stopMap[id])
+    .map((id) => resolveStopObj(id, stopById, stopByName))
     .filter(Boolean)
     .map((s) => `${s.graph_x},${s.graph_y}`)
     .join(" ");
@@ -24,7 +25,6 @@ function buildPoints(ids, stopMap) {
 
 export default function App() {
   const [buses, setBuses] = useState([]);
-  const [routes, setRoutes] = useState([]);
   const [stops, setStops] = useState([]);
   const [selectedRegNo, setSelectedRegNo] = useState(null);
   const [autoSwitch, setAutoSwitch] = useState(true);
@@ -44,12 +44,10 @@ export default function App() {
   const applySnapshot = useCallback((data) => {
     if (!data) return;
     const rawBuses = data.buses || data.admin_overview?.buses || [];
-    const rawRoutes = data.routes || data.admin_overview?.routes || [];
     const rawStops = data.stops || data.admin_overview?.stops || [];
     const rawRecs = data.recommendations || data.admin_overview?.recommendations || [];
 
     const nextBuses = [...rawBuses];
-    const nextRoutes = [...rawRoutes];
     const nextStops = [...rawStops];
     const nextRecs = [...rawRecs];
 
@@ -80,7 +78,6 @@ export default function App() {
       prevStatusByBusRef.current = initStatuses;
 
       setBuses(nextBuses);
-      setRoutes(nextRoutes);
       setStops(nextStops);
       setSelectedRegNo((curr) => {
         if (curr && nextBuses.some((b) => b.reg_no === curr)) return curr;
@@ -140,7 +137,6 @@ export default function App() {
     prevStatusByBusRef.current = nextStatuses;
 
     setBuses(nextBuses);
-    setRoutes(nextRoutes);
     setStops(nextStops);
 
     if (autoSwitchRef.current && targetRegToSwitch) {
@@ -220,8 +216,10 @@ export default function App() {
   }, [applySnapshot, fetchLiveState]);
 
   const activeBus = buses.find((b) => b.reg_no === selectedRegNo) || buses[0];
-  const stopMap = Object.fromEntries(stops.map((s) => [s.stop_id, s]));
-  const routeMap = Object.fromEntries(routes.map((r) => [r.route_id, r]));
+  const stopById = Object.fromEntries(stops.map((s) => [s.stop_id, s]));
+  const stopByName = Object.fromEntries(
+    stops.map((s) => [String(s.name || "").trim().toLowerCase(), s])
+  );
 
   if (!activeBus) {
     return (
@@ -231,7 +229,6 @@ export default function App() {
     );
   }
 
-  const activeRoute = activeBus.route_id === "DYNAMIC" ? null : routeMap[activeBus.assigned_route_id];
   const dispatch = activeBus.dispatch_assignment || null;
   const newlyAddedSet = new Set(dispatch?.newly_added_stops || []);
   const busStops =
@@ -239,37 +236,45 @@ export default function App() {
       ? activeBus.stops
       : activeBus.expected_route_stops || [];
   const nextStopId = activeBus.next_stop_id || busStops[0];
-  const nextIdxInBusStops = busStops.indexOf(nextStopId);
-  const visitedIds =
-    activeBus.route_id === "DYNAMIC" || dispatch
-      ? (nextIdxInBusStops > 0 ? busStops.slice(0, nextIdxInBusStops) : [])
-      : (activeBus.past_route_stops || []);
-  const upcomingIds =
-    nextIdxInBusStops >= 0
-      ? busStops.slice(nextIdxInBusStops + 1)
-      : busStops.filter((sid) => sid !== nextStopId);
-
-  const activeSig = `${activeBus.reg_no}|${activeBus.route_id}|${dispatch?.approved_at || ""}|${JSON.stringify(busStops)}`;
+  const nextStopObj = resolveStopObj(nextStopId, stopById, stopByName);
+  const nextStopCanonicalId = nextStopObj?.stop_id || nextStopId;
+  const nextStopLabel = activeBus.next_stop_name || nextStopObj?.name || nextStopId || "";
+  const nextIdxInBusStops = busStops.findIndex((sid) => {
+    const resolved = resolveStopObj(sid, stopById, stopByName);
+    return sid === nextStopId || resolved?.stop_id === nextStopCanonicalId;
+  });
   const isRerouted =
     activeBus.route_id === "DYNAMIC" ||
     Boolean(dispatch) ||
     activeBus.status === "REROUTED" ||
     activeBus.status === "SHORT_TURN";
+  const visitedIds = isRerouted
+    ? (nextIdxInBusStops > 0 ? busStops.slice(0, nextIdxInBusStops) : [])
+    : (activeBus.past_route_stops || []);
+  const upcomingIds =
+    nextIdxInBusStops >= 0
+      ? busStops.slice(nextIdxInBusStops + 1)
+      : busStops.filter((sid) => {
+          const resolved = resolveStopObj(sid, stopById, stopByName);
+          return sid !== nextStopId && resolved?.stop_id !== nextStopCanonicalId;
+        });
+
+  const activeSig = `${activeBus.reg_no}|${activeBus.route_id}|${dispatch?.approved_at || ""}|${JSON.stringify(busStops)}`;
   const showDispatchBanner = isRerouted && dismissedSig !== activeSig;
 
   const displayRouteName =
     activeBus.route_name ||
     dispatch?.new_route_name ||
-    `Route ${activeBus.route_code || activeRoute?.route_code || "BMTC"}`;
+    `Route ${activeBus.route_code || activeBus.route_id || "BMTC"}`;
 
   const firstStopName =
     dispatch?.pickup_stop_name ||
-    stopMap[busStops[0]]?.name ||
-    stopMap[activeBus.current_stop_id]?.name ||
+    resolveStopObj(busStops[0], stopById, stopByName)?.name ||
+    resolveStopObj(activeBus.current_stop_id, stopById, stopByName)?.name ||
     "Pickup";
   const lastStopName =
     dispatch?.dropoff_stop_name ||
-    stopMap[busStops[busStops.length - 1]]?.name ||
+    resolveStopObj(busStops[busStops.length - 1], stopById, stopByName)?.name ||
     firstStopName;
   const paxBreakdown = dispatch?.passenger_breakdown || {
     total: 0,
@@ -279,20 +284,26 @@ export default function App() {
   };
 
   const approachIds =
-    activeBus.current_stop_id && nextStopId && activeBus.current_stop_id !== nextStopId
-      ? [activeBus.current_stop_id, nextStopId]
+    activeBus.current_stop_id && nextStopCanonicalId && activeBus.current_stop_id !== nextStopCanonicalId
+      ? [activeBus.current_stop_id, nextStopCanonicalId]
       : [];
   const visitedPts =
     visitedIds.length > 1
-      ? buildPoints(visitedIds, stopMap)
+      ? buildPoints(visitedIds, stopById, stopByName)
       : approachIds.length === 2
-      ? buildPoints(approachIds, stopMap)
+      ? buildPoints(approachIds, stopById, stopByName)
       : "";
-  const activePathIds = busStops.length > 0 ? busStops : [activeBus.current_stop_id, nextStopId].filter(Boolean);
-  const activePts = activePathIds.length > 1 ? buildPoints(activePathIds, stopMap) : "";
+  const activePathIds = busStops.length > 0 ? busStops : [activeBus.current_stop_id, nextStopCanonicalId].filter(Boolean);
+  const activePts = activePathIds.length > 1 ? buildPoints(activePathIds, stopById, stopByName) : "";
+  const activeCanonicalSet = new Set(
+    activePathIds.map((sid) => resolveStopObj(sid, stopById, stopByName)?.stop_id || sid)
+  );
+  const visitedCanonicalSet = new Set(
+    visitedIds.map((sid) => resolveStopObj(sid, stopById, stopByName)?.stop_id || sid)
+  );
 
-  const s1 = stopMap[activeBus.current_stop_id];
-  const s2 = stopMap[activeBus.next_stop_id] || s1;
+  const s1 = resolveStopObj(activeBus.current_stop_id, stopById, stopByName);
+  const s2 = resolveStopObj(nextStopId, stopById, stopByName) || s1;
   const prog = Math.max(0, Math.min(1, activeBus.segment_progress || 0));
   const busX = s1 && s2 ? s1.graph_x + (s2.graph_x - s1.graph_x) * prog : 440;
   const busY = s1 && s2 ? s1.graph_y + (s2.graph_y - s1.graph_y) * prog : 250;
@@ -319,7 +330,7 @@ export default function App() {
 
           <span className="route-badge" title={displayRouteName}>
             <Bus size={16} />
-            {activeBus.route_code || activeRoute?.route_code || "BMTC"}
+            {activeBus.route_code || activeBus.route_id || "BMTC"}
           </span>
 
           <span className="live-badge">
@@ -350,25 +361,21 @@ export default function App() {
         <div className="update-banner" role="alert">
           <div className="update-banner-title">
             <BellRing size={20} style={{ flexShrink: 0 }} />
-            <span>Route Updated by Control</span>
+            <span>APPROVED ROUTE DISPATCH</span>
           </div>
           <div className="update-banner-meta">
             <div>
-              <strong>Route:</strong>{" "}
-              {dispatch?.old_route_code ? `Route ${dispatch.old_route_code} → ` : ""}
-              {displayRouteName}
+              <strong>Control Approved:</strong> {displayRouteName}
             </div>
             <div>
-              <strong>Dispatch:</strong> {firstStopName} → {lastStopName}
+              <strong>Pickup → Dropoff:</strong> {firstStopName} → {lastStopName}
             </div>
-            {paxBreakdown.total > 0 && (
-              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                <Users size={14} />
-                <span>
-                  {paxBreakdown.total} waiting ({paxBreakdown.senior} Senior, {paxBreakdown.student} Student, {paxBreakdown.general} General)
-                </span>
-              </div>
-            )}
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              <Users size={14} />
+              <span>
+                {paxBreakdown.total} waiting ({paxBreakdown.senior} Senior, {paxBreakdown.student} Student, {paxBreakdown.general} General)
+              </span>
+            </div>
           </div>
           <button
             type="button"
@@ -413,8 +420,8 @@ export default function App() {
           )}
 
           {stops.map((stop) => {
-            const onRoute = activePathIds.includes(stop.stop_id) || visitedIds.includes(stop.stop_id);
-            const isNext = stop.stop_id === nextStopId;
+            const onRoute = activeCanonicalSet.has(stop.stop_id) || visitedCanonicalSet.has(stop.stop_id);
+            const isNext = stop.stop_id === nextStopCanonicalId;
             const isNewStop = newlyAddedSet.has(stop.stop_id);
             return (
               <g key={stop.stop_id}>
@@ -462,14 +469,17 @@ export default function App() {
       </div>
 
       <section className="stop-list">
-        {visitedIds.map((sid) => (
-          <div key={`visited-${sid}`} className="stop-item visited">
-            <span className="step-circle">
-              <Check size={15} />
-            </span>
-            <span className="stop-title">{stopMap[sid]?.name || "Stop"}</span>
-          </div>
-        ))}
+        {visitedIds.map((sid) => {
+          const stObj = resolveStopObj(sid, stopById, stopByName);
+          return (
+            <div key={`visited-${sid}`} className="stop-item visited">
+              <span className="step-circle">
+                <Check size={15} />
+              </span>
+              <span className="stop-title">{stObj?.name || sid || "Stop"}</span>
+            </div>
+          );
+        })}
 
         {nextStopId && (
           <div className="stop-item next">
@@ -478,13 +488,13 @@ export default function App() {
             </span>
             <div style={{ flex: 1 }}>
               <div className="next-heading">
-                NEXT STOP → {stopMap[nextStopId]?.name || ""}
+                NEXT STOP → {nextStopLabel}
               </div>
               <div className="next-stop-name">
-                {stopMap[nextStopId]?.name || ""}
+                {nextStopLabel}
               </div>
             </div>
-            {newlyAddedSet.has(nextStopId) && (
+            {(newlyAddedSet.has(nextStopId) || newlyAddedSet.has(nextStopCanonicalId)) && (
               <span className="new-stop-badge">NEW STOP</span>
             )}
           </div>
@@ -492,14 +502,16 @@ export default function App() {
 
         {upcomingIds.map((sid, idx) => {
           const isLast = idx === upcomingIds.length - 1;
-          const isNewStop = newlyAddedSet.has(sid);
+          const stObj = resolveStopObj(sid, stopById, stopByName);
+          const canon = stObj?.stop_id || sid;
+          const isNewStop = newlyAddedSet.has(sid) || newlyAddedSet.has(canon);
           return (
             <div key={`up-${sid}-${idx}`} className="stop-item upcoming">
               <span className="step-circle">
                 {isLast ? <Flag size={14} /> : idx + 2}
               </span>
               <span className="stop-title" style={{ flex: 1 }}>
-                {stopMap[sid]?.name || "Stop"}
+                {stObj?.name || sid || "Stop"}
               </span>
               {isNewStop && <span className="new-stop-badge light">REROUTED</span>}
             </div>
