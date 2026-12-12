@@ -1,5 +1,5 @@
 import React from "react";
-import { Bus, Cpu, Signal, WifiOff } from "lucide-react";
+import { Bus, Signal, WifiOff } from "lucide-react";
 
 const STATUS_BADGE = {
   REROUTED: { cls: "pill-green", label: "Rerouted" },
@@ -10,13 +10,48 @@ const STATUS_BADGE = {
 
 const DECISION_BADGE = {
   PENDING: { cls: "pill-amber", label: "Pending" },
-  ACCEPTED: { cls: "pill-green", label: "Approved" },
-  DECLINED: { cls: "pill-red", label: "Declined" },
+  ACCEPTED: { cls: "pill-green", label: "Active" },
 };
+
+function formatWaitSummary(rec) {
+  const sr = Number(rec.senior_count || 0);
+  const st = Number(rec.student_count || 0);
+  const gen = Number(rec.general_count || 0);
+  const total = Number(rec.waiting_count || sr + st + gen || 0);
+  if (total === 0) return "No riders waiting";
+  if (total === 1) {
+    if (sr === 1) return "1 Senior waiting";
+    if (st === 1) return "1 Student waiting";
+    return "1 Rider waiting";
+  }
+  const parts = [];
+  if (sr > 0) parts.push(`${sr} Senior`);
+  if (st > 0) parts.push(`${st} Student`);
+  if (gen > 0) parts.push(`${gen} General`);
+  return parts.length > 0 ? `${total} waiting (${parts.join(", ")})` : `${total} waiting`;
+}
+
+function formatPlainReason(rec, freeSeats) {
+  if (rec.ml_reason) {
+    return rec.ml_reason.replace(/^ML Match \d+%\s*•\s*/i, "").trim();
+  }
+  return `${freeSeats} seats free`;
+}
 
 export default function FleetStatusView({ buses, stops, routes, recommendations }) {
   const stopMap = Object.fromEntries((stops || []).map((s) => [s.stop_id, s]));
+  const busMap = Object.fromEntries((buses || []).map((b) => [b.bus_id, b]));
   const routeCodeById = Object.fromEntries((routes || []).map((r) => [r.route_id, r.route_code]));
+  const activeDispatchRecIds = new Set(
+    (buses || []).map((b) => b.dispatch_assignment?.rec_id).filter(Boolean)
+  );
+  const activeDispatches = (recommendations || [])
+    .filter((rec) => {
+      if (String(rec.reason || "").includes("Parallel Reality")) return false;
+      if (rec.admin_decision === "PENDING") return true;
+      return rec.admin_decision === "ACCEPTED" && activeDispatchRecIds.has(rec.rec_id);
+    })
+    .slice(0, 3);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
@@ -134,66 +169,50 @@ export default function FleetStatusView({ buses, stops, routes, recommendations 
         </div>
       </div>
 
-      {/* Recent ML Dispatch Log & Scores */}
-      <div className="card">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, flexWrap: "wrap", gap: 10 }}>
-          <div>
-            <h3 style={{ margin: 0, fontSize: "1.02rem", fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
-              <Cpu size={17} />
-              Recent ML Dispatch Decisions
-            </h3>
-            <div style={{ fontSize: "0.83rem", color: "var(--muted)", marginTop: 2 }}>
-              Live RandomForest dispatch scores, rider-tier breakdown, and operator outcomes
-            </div>
-          </div>
-          <span className="pill pill-ml">{recommendations.length} Logged</span>
-        </div>
-
-        {recommendations.length === 0 ? (
-          <div style={{ fontSize: "0.86rem", color: "var(--muted)", padding: "6px 0" }}>
-            No ML dispatch decisions yet. Decisions appear automatically when passengers request buses.
-          </div>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            {recommendations.map((rec) => {
+      {/* Active Dispatches (hidden when empty) */}
+      {activeDispatches.length > 0 && (
+        <div className="card">
+          <h3 style={{ margin: "0 0 12px", fontSize: "1rem", fontWeight: 700 }}>
+            Active Dispatches
+          </h3>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {activeDispatches.map((rec) => {
               const dec = DECISION_BADGE[rec.admin_decision] || {
-                cls: "pill-blue",
-                label: rec.admin_decision,
+                cls: "pill-amber",
+                label: "Pending",
               };
-              const mlScore = Number(rec.ml_score || 0);
-              const priorityPct = Number(rec.confidence_score || rec.projected_wait_reduction_pct || 0);
-              const stopSeq = (rec.proposed_stops || [])
-                .map((sid) => stopMap[sid]?.name || sid)
-                .join(" → ");
+              const origId = rec.corridor_origin_id || rec.proposed_stops?.[0];
+              const destId =
+                rec.corridor_dest_id ||
+                rec.proposed_stops?.[rec.proposed_stops.length - 1];
+              const origName = stopMap[origId]?.name || origId || "Origin";
+              const destName = stopMap[destId]?.name || destId || "Destination";
+              const busObj = busMap[rec.bus_id];
+              const freeSeats = busObj
+                ? Math.max(0, Number(busObj.capacity || 60) - Number(busObj.sensor_occupancy || 0))
+                : 0;
 
               return (
                 <div key={rec.rec_id} className="ml-log-row">
-                  <div style={{ display: "flex", flexDirection: "column", gap: 5, flex: 1 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                      <strong style={{ fontSize: "0.92rem" }}>Bus {rec.reg_no}</strong>
-                      <span className={`pill ${dec.cls}`}>{dec.label}</span>
-                      {mlScore > 0 && (
-                        <span className="pill pill-ml">ML Match {Math.round(mlScore)}%</span>
-                      )}
-                      {priorityPct > 0 && (
-                        <span className="pill pill-amber">Urgency {Math.round(priorityPct)}%</span>
-                      )}
-                    </div>
-                    {rec.ml_reason && (
-                      <div style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--text)" }}>
-                        {rec.ml_reason}
-                      </div>
-                    )}
-                    <div style={{ fontSize: "0.79rem", color: "var(--muted)" }}>
-                      {rec.reason} {stopSeq ? `• Path: ${stopSeq}` : ""}
-                    </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", width: "100%" }}>
+                    <strong style={{ fontSize: "0.9rem" }}>{rec.reg_no}</strong>
+                    <span className={`pill ${dec.cls}`}>{dec.label}</span>
+                    <span style={{ fontSize: "0.86rem", fontWeight: 600 }}>
+                      {origName} → {destName}
+                    </span>
+                    <span style={{ fontSize: "0.82rem", color: "var(--muted)" }}>
+                      • {formatWaitSummary(rec)}
+                    </span>
+                    <span style={{ fontSize: "0.82rem", color: "var(--muted)" }}>
+                      • {formatPlainReason(rec, freeSeats)}
+                    </span>
                   </div>
                 </div>
               );
             })}
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
