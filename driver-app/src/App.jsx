@@ -443,17 +443,23 @@ export default function App() {
                   stroke="#ffffff"
                   strokeWidth={2}
                 />
-                <text
-                  x={stop.graph_x}
-                  y={stop.graph_y - (isNext ? 16 : 12)}
-                  textAnchor="middle"
-                  fill={onRoute ? "#0f172a" : "#94a3b8"}
-                  fontSize={onRoute ? 12 : 10}
-                  fontWeight={onRoute ? 700 : 500}
-                >
-                  {stop.name}
-                  {isNewStop ? " (NEW)" : ""}
-                </text>
+                {(onRoute || isNext) && (
+                  <text
+                    x={stop.graph_x}
+                    y={stop.graph_y - (isNext ? 16 : 12)}
+                    textAnchor="middle"
+                    fill="#0f172a"
+                    stroke="#f8fafc"
+                    strokeWidth={3}
+                    paintOrder="stroke"
+                    strokeLinejoin="round"
+                    fontSize={12}
+                    fontWeight={700}
+                  >
+                    {stop.name}
+                    {isNewStop ? " (NEW)" : ""}
+                  </text>
+                )}
               </g>
             );
           })}
