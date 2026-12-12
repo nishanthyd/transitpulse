@@ -195,7 +195,11 @@ export default function App() {
   if (!activeBus) {
     return (
       <div className="driver-shell">
-        <div className="driver-topbar">Connecting...</div>
+        <div className="driver-topbar">
+          <div className="driver-topbar-row">
+            <span className="live-dot offline" title="Syncing" aria-label="Syncing" />
+          </div>
+        </div>
       </div>
     );
   }
@@ -313,10 +317,11 @@ export default function App() {
             {activeBus.route_code || activeBus.route_id || "BMTC"}
           </span>
 
-          <span className="live-badge">
-            <span className={`live-dot ${wsLive ? "" : "offline"}`} />
-            {wsLive ? "Live" : "Sync"}
-          </span>
+          <span
+            className={`live-dot ${wsLive ? "" : "offline"}`}
+            title={wsLive ? "Live" : "Syncing"}
+            aria-label={wsLive ? "Live" : "Syncing"}
+          />
         </div>
 
         <div className="route-subtitle-row">

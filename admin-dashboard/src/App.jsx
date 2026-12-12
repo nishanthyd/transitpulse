@@ -275,10 +275,11 @@ export default function App() {
             <Menu size={17} />
           </button>
           <span className="brand-name">BMTC Live Control</span>
-          <span className="live-badge">
-            <span className={`live-dot ${wsLive ? "" : "offline"}`} />
-            {wsLive ? "Live" : "Syncing"}
-          </span>
+          <span
+            className={`live-dot ${wsLive ? "" : "offline"}`}
+            title={wsLive ? "Live" : "Syncing"}
+            aria-label={wsLive ? "Live" : "Syncing"}
+          />
         </div>
 
         <div className="topbar-metrics">

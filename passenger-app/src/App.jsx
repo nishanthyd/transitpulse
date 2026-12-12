@@ -639,10 +639,11 @@ export default function App() {
               <h1 className="brand-title">{t("brandTitle")}</h1>
             </div>
             <div className="header-actions">
-              <span className="live-badge">
-                <span className={`live-dot ${wsLive ? "" : "offline"}`} />
-                {wsLive ? t("live") : t("syncing")}
-              </span>
+              <span
+                className={`live-dot ${wsLive ? "" : "offline"}`}
+                title={wsLive ? "Live" : "Syncing"}
+                aria-label={wsLive ? "Live" : "Syncing"}
+              />
               {langToggleBtn}
             </div>
           </header>
