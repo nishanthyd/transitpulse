@@ -27,7 +27,7 @@ GREEN_LINE_STATION_META: List[Dict[str, Any]] = [
     {"name": "Nagasandra", "line": "Green", "lat": 13.0480, "lon": 77.5001, "interchange": False},
     {"name": "Peenya Industry", "line": "Green", "lat": 13.0363, "lon": 77.5255, "interchange": False},
     {"name": "Yeshwantpur", "line": "Green", "lat": 13.0233, "lon": 77.5504, "interchange": False},
-    {"name": "Malleswaram (Mantri Square)", "line": "Green", "lat": 12.9906, "lon": 77.5707, "interchange": False},
+    {"name": "Malleswaram", "line": "Green", "lat": 12.9906, "lon": 77.5707, "interchange": False},
     {"name": "Majestic", "line": "Green", "lat": 12.9767, "lon": 77.5713, "interchange": True},
     {"name": "Chickpete", "line": "Green", "lat": 12.9702, "lon": 77.5747, "interchange": False},
     {"name": "KR Market", "line": "Green", "lat": 12.9636, "lon": 77.5762, "interchange": False},
@@ -191,14 +191,22 @@ def _resolve_station_meta(stop_or_station: str) -> Optional[Dict[str, Any]]:
     """Resolve either a BMTC stop_id (STP_*) or direct Metro station name."""
     if stop_or_station in STOP_TO_METRO:
         return STOP_TO_METRO[stop_or_station]
+    alias_map = {
+        "Malleswaram (Mantri Square)": "Malleswaram",
+        "Mantri Square Sampige Road": "Malleswaram",
+        "Yeshwanthpur": "Yeshwantpur",
+        "Jaya Prakash Nagar": "JP Nagar",
+        "Rashtreeya Vidyalaya Road": "RV Road",
+    }
+    canonical = alias_map.get(stop_or_station, stop_or_station)
     matches: List[str] = []
-    if stop_or_station in PURPLE_LINE_STATIONS:
+    if canonical in PURPLE_LINE_STATIONS:
         matches.append("Purple Line")
-    if stop_or_station in GREEN_LINE_STATIONS:
+    if canonical in GREEN_LINE_STATIONS:
         matches.append("Green Line")
     if matches:
         return {
-            "station": stop_or_station,
+            "station": canonical,
             "lines": matches,
             "primary_line": "Purple & Green Interchange" if len(matches) > 1 else matches[0],
         }

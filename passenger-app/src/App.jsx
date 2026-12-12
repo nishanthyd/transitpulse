@@ -20,6 +20,12 @@ import {
   LANG_STORAGE_KEY,
   TRANSLATIONS,
 } from "./i18n.js";
+import {
+  computeLocalMetroFallback,
+  FALLBACK_STOPS,
+  GREEN_LINE_STATIONS,
+  PURPLE_LINE_STATIONS,
+} from "./transitFallbackData.js";
 
 const STORAGE_KEY = "tp_passenger_request_id";
 const USER_STORAGE_KEY = "transitpulse_user";
@@ -177,7 +183,11 @@ export default function App() {
   const [profileError, setProfileError] = useState(null);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
 
-  const [stops, setStops] = useState([]);
+  const [stops, setStops] = useState(FALLBACK_STOPS);
+  const [metroCatalog, setMetroCatalog] = useState({
+    green_line: GREEN_LINE_STATIONS,
+    purple_line: PURPLE_LINE_STATIONS,
+  });
   const [originStopId, setOriginStopId] = useState("STP_BSG");
   const [destStopId, setDestStopId] = useState("STP_IND");
   const [requestMode, setRequestMode] = useState("MANUAL_SELECT");
@@ -194,6 +204,7 @@ export default function App() {
   const [activeView, setActiveView] = useState("bus");
   const [metroPageData, setMetroPageData] = useState(null);
   const [stationsOpen, setStationsOpen] = useState(false);
+  const [allStationsOpen, setAllStationsOpen] = useState(false);
   const [metroToast, setMetroToast] = useState(null);
 
   const activeReqIdRef = useRef(null);
@@ -216,8 +227,14 @@ export default function App() {
   const handleSnapshot = useCallback(
     (snap) => {
       if (!snap) return;
-      if (Array.isArray(snap.stops)) {
+      if (Array.isArray(snap.stops) && snap.stops.length > 0) {
         setStops([...snap.stops]);
+      }
+      if (snap.metro_stations?.green_line && snap.metro_stations?.purple_line) {
+        setMetroCatalog({
+          green_line: snap.metro_stations.green_line,
+          purple_line: snap.metro_stations.purple_line,
+        });
       }
 
       const reqId = activeReqIdRef.current;
@@ -275,12 +292,25 @@ export default function App() {
     passengerApi
       .getStops()
       .then((list) => {
+        if (!Array.isArray(list) || list.length === 0) return;
         setStops([...list]);
         if (list.length >= 2) {
           const defOrig = list.find((s) => s.stop_id === "STP_BSG")?.stop_id || list[0].stop_id;
           const defDest = list.find((s) => s.stop_id !== defOrig)?.stop_id || list[1].stop_id;
-          setOriginStopId(defOrig);
-          setDestStopId(defDest);
+          setOriginStopId((prev) => (list.some((s) => s.stop_id === prev) ? prev : defOrig));
+          setDestStopId((prev) => (list.some((s) => s.stop_id === prev) ? prev : defDest));
+        }
+      })
+      .catch(() => {});
+
+    passengerApi
+      .getMetroStations()
+      .then((cat) => {
+        if (cat?.green_line && cat?.purple_line) {
+          setMetroCatalog({
+            green_line: cat.green_line,
+            purple_line: cat.purple_line,
+          });
         }
       })
       .catch(() => {});
@@ -415,6 +445,7 @@ export default function App() {
     if (!metroObj) return;
     setMetroPageData(metroObj);
     setStationsOpen(false);
+    setAllStationsOpen(false);
     setMetroToast(null);
     setError(null);
     setNotice(null);
@@ -652,9 +683,12 @@ export default function App() {
 
   const showLoginScreen = !user || editingProfile;
   const destOptions = stops.filter((s) => s.stop_id !== originStopId);
+  const targetOrigin = activeStatus?.origin_stop_id || originStopId;
+  const targetDest = activeStatus?.dest_stop_id || destStopId;
+  const localMetroFallback = computeLocalMetroFallback(targetOrigin, targetDest);
   const bottomMetroOption = activeStatus
-    ? activeStatus.metro_alternative || eligibleMetro
-    : previewMetro || eligibleMetro;
+    ? activeStatus.metro_alternative || eligibleMetro || localMetroFallback
+    : previewMetro || eligibleMetro || localMetroFallback;
   const showBottomMetroPill =
     !showLoginScreen &&
     activeView === "bus" &&
@@ -847,6 +881,57 @@ export default function App() {
               {stationsOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
             </button>
             {stationsOpen && <MetroStationTrail metro={metroPageData} lang={lang} t={t} />}
+          </div>
+
+          <div className="metro-section-card">
+            <button
+              type="button"
+              className="metro-dropdown-btn"
+              onClick={() => setAllStationsOpen((open) => !open)}
+              aria-expanded={allStationsOpen}
+            >
+              <span>
+                {t("allMetroStations")} (
+                {metroCatalog.green_line.length + metroCatalog.purple_line.length})
+              </span>
+              {allStationsOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+            </button>
+            {allStationsOpen && (
+              <div className="metro-catalog-lists">
+                <div className="metro-catalog-group">
+                  <div className="metro-catalog-title">
+                    <span className="metro-dot green" />
+                    <span>{t("greenLine")}</span>
+                  </div>
+                  <div className="metro-catalog-chips">
+                    {metroCatalog.green_line.map((st) => (
+                      <span key={`g-${st.name}`} className="metro-station-chip">
+                        {formatStopName(st.name, lang)}
+                        {st.interchange && (
+                          <span className="metro-chip-interchange">{t("interchangeTag")}</span>
+                        )}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div className="metro-catalog-group">
+                  <div className="metro-catalog-title">
+                    <span className="metro-dot purple" />
+                    <span>{t("purpleLine")}</span>
+                  </div>
+                  <div className="metro-catalog-chips">
+                    {metroCatalog.purple_line.map((st) => (
+                      <span key={`p-${st.name}`} className="metro-station-chip">
+                        {formatStopName(st.name, lang)}
+                        {st.interchange && (
+                          <span className="metro-chip-interchange">{t("interchangeTag")}</span>
+                        )}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           {metroToast && <div className="metro-toast-pill">{metroToast}</div>}

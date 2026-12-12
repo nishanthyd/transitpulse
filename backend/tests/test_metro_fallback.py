@@ -156,7 +156,7 @@ def test_metro_check_endpoint_with_waiting_corridor_gate():
     cat = client.get("/api/metro/stations").json()
     green_names = [s["name"] for s in cat["green_line"]]
     purple_names = [s["name"] for s in cat["purple_line"]]
-    assert "Nagasandra" in green_names and "Yeshwantpur" in green_names and "Silk Institute" in green_names
+    assert "Nagasandra" in green_names and "Yeshwantpur" in green_names and "Malleswaram" in green_names and "Silk Institute" in green_names
     assert "Challaghatta" in purple_names and "Kengeri" in purple_names and "Whitefield (Kadugodi)" in purple_names
 
     # Kengeri TTMC -> Whitefield ITPL on Purple Line (no interchange)

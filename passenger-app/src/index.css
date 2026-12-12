@@ -964,6 +964,56 @@ button {
   font-weight: 600;
 }
 
+.metro-catalog-lists {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.metro-catalog-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.metro-catalog-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.metro-catalog-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.metro-station-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--subtle);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+
+.metro-chip-interchange {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--blue);
+  background: var(--blue-tint);
+  padding: 1px 5px;
+  border-radius: 999px;
+}
+
 .btn-metro-primary {
   width: 100%;
   border: none;

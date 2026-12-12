@@ -95,6 +95,8 @@ export const TRANSLATIONS = {
     themeLabel: "Theme",
     themeLight: "Light",
     themeDark: "Dark",
+    allMetroStations: "All Green & Purple Line Stations",
+    interchangeTag: "Interchange",
   },
   kn: {
     brandTitle: "BMTC ಬಸ್ ವಿನಂತಿ",
@@ -190,6 +192,8 @@ export const TRANSLATIONS = {
     themeLabel: "ಥೀಮ್",
     themeLight: "ಬೆಳಕು",
     themeDark: "ಕತ್ತಲೆ",
+    allMetroStations: "ಎಲ್ಲಾ ಹಸಿರು ಮತ್ತು ನೇರಳೆ ಮೆಟ್ರೋ ನಿಲ್ದಾಣಗಳು",
+    interchangeTag: "ಬದಲಾವಣೆ",
   },
 };
 
@@ -231,6 +235,7 @@ const STOP_NAMES_KN = {
   Nagasandra: "ನಾಗಸಂದ್ರ",
   "Peenya Industry": "ಪೀಣ್ಯ ಇಂಡಸ್ಟ್ರಿ",
   Yeshwantpur: "ಯಶವಂತಪುರ",
+  "Malleswaram": "ಮಲ್ಲೇಶ್ವರಂ",
   "Malleswaram (Mantri Square)": "ಮಲ್ಲೇಶ್ವರಂ (ಮಂತ್ರಿ ಸ್ಕ್ವೇರ್)",
   "National College": "ನ್ಯಾಷನಲ್ ಕಾಲೇಜ್",
   Lalbagh: "ಲಾಲ್‌ಬಾಗ್",

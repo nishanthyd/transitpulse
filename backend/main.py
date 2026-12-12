@@ -55,6 +55,7 @@ def _build_ws_payload() -> dict:
     overview = admin_engine.get_admin_overview()
     snap["recommendations"] = overview["recommendations"]
     snap["metrics"] = overview["kpis"]
+    snap["metro_stations"] = metro_fallback.get_metro_catalog()
     snap["admin_overview"] = overview
     return snap
 
@@ -158,6 +159,7 @@ async def locate_stop(payload: LocateRequest) -> dict:
         return ps.locate_nearest_stop(payload.lat, payload.lon)
 
 
+@app.get("/api/metro")
 @app.get("/api/metro/stations")
 async def get_metro_stations() -> dict:
     return metro_fallback.get_metro_catalog()
