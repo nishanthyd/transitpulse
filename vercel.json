@@ -1,0 +1,49 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "passenger-app": {
+      "root": "passenger-app",
+      "framework": "vite"
+    },
+    "driver-app": {
+      "root": "driver-app",
+      "framework": "vite"
+    },
+    "admin-dashboard": {
+      "root": "admin-dashboard",
+      "framework": "vite"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/admin",
+      "destination": {
+        "service": "admin-dashboard"
+      }
+    },
+    {
+      "source": "/admin/(.*)",
+      "destination": {
+        "service": "admin-dashboard"
+      }
+    },
+    {
+      "source": "/driver",
+      "destination": {
+        "service": "driver-app"
+      }
+    },
+    {
+      "source": "/driver/(.*)",
+      "destination": {
+        "service": "driver-app"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "passenger-app"
+      }
+    }
+  ]
+}

@@ -5,7 +5,11 @@ import sqlite3
 from typing import Dict, List
 
 
-DEFAULT_DB_PATH = os.path.join(os.path.dirname(__file__), "transit_core.db")
+DEFAULT_DB_PATH = (
+    "/tmp/transit_core.db"
+    if os.environ.get("VERCEL")
+    else os.path.join(os.path.dirname(__file__), "transit_core.db")
+)
 
 ALL_TABLES: List[str] = [
     "stops",
