@@ -39,6 +39,8 @@ export const adminApi = {
     }),
   resolveAlert: (alertId) =>
     request(`/api/alerts/${alertId}/resolve`, { method: "POST" }),
+  clearAllAlerts: () =>
+    request("/api/admin/alerts/clear-all", { method: "POST" }),
   resetState: () =>
     request("/api/demo/reset", { method: "POST" }),
 };

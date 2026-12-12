@@ -34,6 +34,7 @@ export default function TicketsAndTrends({
   passengerRequests,
   kpis,
   onResolveAlert,
+  onClearAllAlerts,
   loading,
 }) {
   const openAlerts = (alerts || []).filter((a) => Number(a.resolved) === 0);
@@ -71,49 +72,7 @@ export default function TicketsAndTrends({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      {/* Alerts Box — completely hidden when 0 alerts exist */}
-      {openAlerts.length > 0 && (
-        <div className="card">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-            <h2 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700 }}>
-              Ticket Mismatches & Over-Travel Alerts
-            </h2>
-            <span className="pill pill-red">{openAlerts.length} Open</span>
-          </div>
-
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            {openAlerts.map((a) => (
-              <div key={a.alert_id} className="alert-row">
-                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <span className="pill pill-red">
-                      <AlertCircle size={12} />
-                      {ISSUE_LABELS[a.alert_type] || "Ticket Issue"}
-                    </span>
-                    <strong style={{ fontSize: "0.9rem" }}>Bus {a.reg_no}</strong>
-                    <span style={{ fontSize: "0.8rem", color: "var(--muted)" }}>
-                      Door {a.sensor_count} vs. Tickets {a.ticket_count}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: "0.83rem", color: "var(--text)" }}>{a.message}</div>
-                </div>
-
-                <button
-                  type="button"
-                  className="btn-primary"
-                  onClick={() => onResolveAlert(a.alert_id)}
-                  disabled={loading}
-                >
-                  <Check size={14} />
-                  Mark Checked
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* 2 Clean Real-Data Cards */}
+      {/* Top Row: 2 Clean Real-Data Cards */}
       <div className="charts-2">
         {/* Card 1: Live Waiting Riders by Stop */}
         <div className="card">
@@ -218,6 +177,59 @@ export default function TicketsAndTrends({
           </div>
         </div>
       </div>
+
+      {/* Bottom: Alerts Box — below primary metrics and hidden when 0 Open */}
+      {openAlerts.length > 0 && (
+        <div className="card">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, flexWrap: "wrap", gap: 10 }}>
+            <h2 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700 }}>
+              Ticket Mismatches & Over-Travel Alerts
+            </h2>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <span className="pill pill-red">{openAlerts.length} Open</span>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={onClearAllAlerts}
+                disabled={loading}
+              >
+                <Check size={14} />
+                Clear All
+              </button>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {openAlerts.map((a) => (
+              <div key={a.alert_id} className="alert-row">
+                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <span className="pill pill-red">
+                      <AlertCircle size={12} />
+                      {ISSUE_LABELS[a.alert_type] || "Ticket Issue"}
+                    </span>
+                    <strong style={{ fontSize: "0.9rem" }}>Bus {a.reg_no}</strong>
+                    <span style={{ fontSize: "0.8rem", color: "var(--muted)" }}>
+                      Door {a.sensor_count} vs. Tickets {a.ticket_count}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: "0.83rem", color: "var(--text)" }}>{a.message}</div>
+                </div>
+
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => onResolveAlert(a.alert_id)}
+                  disabled={loading}
+                >
+                  <Check size={14} />
+                  Mark Checked
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

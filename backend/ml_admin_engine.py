@@ -372,53 +372,6 @@ class AdminMLEngine:
                                 f"{b['reg_no']} door sensors count {sensor_occ} riders vs {ticket_occ} ETM tickets/passes (+{discrepancy} unissued/delayed).",
                             ),
                         )
-
-                # Over-travel check: active ticket whose dest_stop_id is already in past_route_stops (not current_stop)
-                past_stops = json.loads(b["past_route_stops"])
-                if len(past_stops) > 1:
-                    passed_before_curr = [s for s in past_stops[:-1] if s != b["current_stop_id"]]
-                    if passed_before_curr:
-                        placeholders = ",".join("?" for _ in passed_before_curr)
-                        over_rows = conn.execute(
-                            f"""
-                            SELECT ticket_id FROM tickets
-                            WHERE bus_id = ? AND is_active = 1 AND is_over_travel = 0
-                              AND dest_stop_id IN ({placeholders});
-                            """,
-                            (b_id, *passed_before_curr),
-                        ).fetchall()
-                        if over_rows:
-                            conn.execute(
-                                f"""
-                                UPDATE tickets SET is_over_travel = 1
-                                WHERE bus_id = ? AND is_active = 1 AND dest_stop_id IN ({placeholders});
-                                """,
-                                (b_id, *passed_before_curr),
-                            )
-                            existing_ot = conn.execute(
-                                """
-                                SELECT alert_id FROM reconciliation_alerts
-                                WHERE bus_id = ? AND alert_type = 'OVER_TRAVEL' AND resolved = 0;
-                                """,
-                                (b_id,),
-                            ).fetchone()
-                            if not existing_ot:
-                                conn.execute(
-                                    """
-                                    INSERT INTO reconciliation_alerts (
-                                        alert_id, bus_id, alert_type, sensor_count, ticket_count,
-                                        discrepancy, message, resolved
-                                    ) VALUES (?, ?, 'OVER_TRAVEL', ?, ?, ?, ?, 0);
-                                    """,
-                                    (
-                                        f"ALT_{uuid.uuid4().hex[:6].upper()}",
-                                        b_id,
-                                        sensor_occ,
-                                        ticket_occ,
-                                        len(over_rows),
-                                        f"{len(over_rows)} rider(s) on {b['reg_no']} remained onboard past ticketed destination stop.",
-                                    ),
-                                )
             conn.commit()
         finally:
             conn.close()
@@ -1483,6 +1436,15 @@ class AdminMLEngine:
             conn.execute("UPDATE reconciliation_alerts SET resolved = 1 WHERE alert_id = ?;", (alert_id,))
             conn.commit()
             return {"alert_id": alert_id, "resolved": 1}
+        finally:
+            conn.close()
+
+    def clear_all_alerts(self, db_path: str = DEFAULT_DB_PATH) -> Dict[str, Any]:
+        conn = get_connection(db_path)
+        try:
+            conn.execute("UPDATE reconciliation_alerts SET resolved = 1 WHERE resolved = 0;")
+            conn.commit()
+            return {"ok": True, "cleared": True}
         finally:
             conn.close()
 

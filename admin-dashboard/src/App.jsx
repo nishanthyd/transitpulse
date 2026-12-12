@@ -201,6 +201,20 @@ export default function App() {
     }
   };
 
+  const handleClearAllAlerts = async () => {
+    setLoading(true);
+    try {
+      const res = await adminApi.clearAllAlerts();
+      applyFreshOverview(res.overview);
+      await fetchLiveState();
+      showToast("Cleared all alerts.");
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleReset = async () => {
     setLoading(true);
     try {
@@ -341,6 +355,7 @@ export default function App() {
               passengerRequests={overview.passenger_requests || []}
               kpis={overview.kpis}
               onResolveAlert={handleResolveAlert}
+              onClearAllAlerts={handleClearAllAlerts}
               loading={loading}
             />
           )}
