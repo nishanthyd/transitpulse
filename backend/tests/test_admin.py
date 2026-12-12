@@ -23,11 +23,11 @@ def test_admin_overview_whatif_and_recommendation_decision():
     r_ov = client.get("/api/admin/overview")
     assert r_ov.status_code == 200
     ov = r_ov.json()
-    assert len(ov["stops"]) == 36
-    assert len(ov["routes"]) == 17
-    assert len(ov["buses"]) == 32
-    assert len(ov["edges"]) >= 25
-    assert ov["kpis"]["active_fleet"] == 32
+    assert len(ov["stops"]) == 57
+    assert len(ov["routes"]) == 18
+    assert len(ov["buses"]) == 34
+    assert len(ov["edges"]) >= 40
+    assert ov["kpis"]["active_fleet"] == 34
     assert ov["kpis"]["total_waiting"] == 0
     assert [r for r in ov["recommendations"] if r["admin_decision"] == "PENDING"] == []
 

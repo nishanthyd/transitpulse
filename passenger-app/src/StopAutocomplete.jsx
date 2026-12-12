@@ -69,7 +69,7 @@ export default function StopAutocomplete({
     () =>
       filterBilingualPlaces(items, searchString, {
         excludeId,
-        maxOnEmpty: mode === "metro" ? 10 : 8,
+        maxOnEmpty: mode === "metro" ? 18 : 16,
       }),
     [items, searchString, excludeId, mode]
   );

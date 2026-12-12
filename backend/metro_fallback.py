@@ -246,7 +246,22 @@ STOP_TO_METRO: Dict[str, Optional[Dict[str, Any]]] = {
         "primary_line": "Purple Line",
     },
     # Yellow Line corridor stops
+    "STP_RVR": {
+        "station": "RV Road",
+        "lines": ["Yellow Line", "Green Line"],
+        "primary_line": "Yellow & Green Interchange",
+    },
+    "STP_RGD": {
+        "station": "Ragigudda",
+        "lines": ["Yellow Line"],
+        "primary_line": "Yellow Line",
+    },
     "STP_BTM": {
+        "station": "BTM Layout",
+        "lines": ["Yellow Line"],
+        "primary_line": "Yellow Line",
+    },
+    "STP_UDP": {
         "station": "BTM Layout",
         "lines": ["Yellow Line"],
         "primary_line": "Yellow Line",
@@ -261,8 +276,23 @@ STOP_TO_METRO: Dict[str, Optional[Dict[str, Any]]] = {
         "lines": ["Yellow Line"],
         "primary_line": "Yellow Line",
     },
+    "STP_RPN": {
+        "station": "Bommanahalli",
+        "lines": ["Yellow Line"],
+        "primary_line": "Yellow Line",
+    },
     "STP_BMH": {
         "station": "Bommanahalli",
+        "lines": ["Yellow Line"],
+        "primary_line": "Yellow Line",
+    },
+    "STP_GRV": {
+        "station": "Hongasandra",
+        "lines": ["Yellow Line"],
+        "primary_line": "Yellow Line",
+    },
+    "STP_HGS": {
+        "station": "Hongasandra",
         "lines": ["Yellow Line"],
         "primary_line": "Yellow Line",
     },
@@ -271,8 +301,23 @@ STOP_TO_METRO: Dict[str, Optional[Dict[str, Any]]] = {
         "lines": ["Yellow Line"],
         "primary_line": "Yellow Line",
     },
+    "STP_SNG": {
+        "station": "Singasandra",
+        "lines": ["Yellow Line"],
+        "primary_line": "Yellow Line",
+    },
     "STP_HSR": {
         "station": "Hosa Road",
+        "lines": ["Yellow Line"],
+        "primary_line": "Yellow Line",
+    },
+    "STP_BRT": {
+        "station": "Beratena Agrahara",
+        "lines": ["Yellow Line"],
+        "primary_line": "Yellow Line",
+    },
+    "STP_KNP": {
+        "station": "Infosys Foundation Konappana Agrahara",
         "lines": ["Yellow Line"],
         "primary_line": "Yellow Line",
     },
@@ -291,6 +336,16 @@ STOP_TO_METRO: Dict[str, Optional[Dict[str, Any]]] = {
         "lines": ["Yellow Line"],
         "primary_line": "Yellow Line",
     },
+    "STP_HSK": {
+        "station": "Huskur Road",
+        "lines": ["Yellow Line"],
+        "primary_line": "Yellow Line",
+    },
+    "STP_HBG": {
+        "station": "Hebbagodi",
+        "lines": ["Yellow Line"],
+        "primary_line": "Yellow Line",
+    },
     "STP_BMD": {
         "station": "Bommasandra",
         "lines": ["Yellow Line"],
@@ -302,12 +357,27 @@ STOP_TO_METRO: Dict[str, Optional[Dict[str, Any]]] = {
         "lines": ["Pink Line"],
         "primary_line": "Pink Line",
     },
+    "STP_GTG": {
+        "station": "Kalena Agrahara",
+        "lines": ["Pink Line"],
+        "primary_line": "Pink Line",
+    },
     "STP_HLM": {
         "station": "Hulimavu",
         "lines": ["Pink Line"],
         "primary_line": "Pink Line",
     },
+    "STP_ARK": {
+        "station": "Hulimavu",
+        "lines": ["Pink Line"],
+        "primary_line": "Pink Line",
+    },
     "STP_IMB": {
+        "station": "IIMB",
+        "lines": ["Pink Line"],
+        "primary_line": "Pink Line",
+    },
+    "STP_BLK": {
         "station": "IIMB",
         "lines": ["Pink Line"],
         "primary_line": "Pink Line",
@@ -322,8 +392,23 @@ STOP_TO_METRO: Dict[str, Optional[Dict[str, Any]]] = {
         "lines": ["Pink Line", "Yellow Line"],
         "primary_line": "Pink & Yellow Interchange",
     },
+    "STP_TVR": {
+        "station": "Tavarekere",
+        "lines": ["Pink Line"],
+        "primary_line": "Pink Line",
+    },
     "STP_DRY": {
         "station": "Dairy Circle",
+        "lines": ["Pink Line"],
+        "primary_line": "Pink Line",
+    },
+    "STP_WLS": {
+        "station": "Lakkasandra",
+        "lines": ["Pink Line"],
+        "primary_line": "Pink Line",
+    },
+    "STP_LKS": {
+        "station": "Lakkasandra",
         "lines": ["Pink Line"],
         "primary_line": "Pink Line",
     },
@@ -332,13 +417,33 @@ STOP_TO_METRO: Dict[str, Optional[Dict[str, Any]]] = {
         "lines": ["Pink Line"],
         "primary_line": "Pink Line",
     },
+    "STP_RCH": {
+        "station": "National Military Memorial",
+        "lines": ["Pink Line"],
+        "primary_line": "Pink Line",
+    },
     "STP_CNT": {
         "station": "Cantonment",
         "lines": ["Pink Line"],
         "primary_line": "Pink Line",
     },
+    "STP_PTT": {
+        "station": "Pottery Town",
+        "lines": ["Pink Line"],
+        "primary_line": "Pink Line",
+    },
     "STP_TNR": {
         "station": "Tannery Road",
+        "lines": ["Pink Line"],
+        "primary_line": "Pink Line",
+    },
+    "STP_VNK": {
+        "station": "Venkateshpura",
+        "lines": ["Pink Line"],
+        "primary_line": "Pink Line",
+    },
+    "STP_KDG": {
+        "station": "Kadugondanahalli",
         "lines": ["Pink Line"],
         "primary_line": "Pink Line",
     },

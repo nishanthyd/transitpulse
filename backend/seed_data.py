@@ -24,26 +24,47 @@ STOPS_SEED: List[Tuple[str, str, str, float, float, float, float, int, float, st
     ("STP_KRP", "KR Puram", "East Bengaluru", 12.9999, 77.6776, 685.0, 105.0, 0, 0.0, "ONLINE"),
     ("STP_WFD", "Whitefield ITPL", "Far East Bengaluru", 12.9852, 77.7365, 825.0, 165.0, 0, 0.0, "ONLINE"),
     ("STP_ECY", "Electronic City", "South-East Bengaluru", 12.8452, 77.6602, 665.0, 440.0, 0, 0.0, "ONLINE"),
-    # Yellow Line Corridor Feeder Stops
+    # Yellow Line Corridor Feeder Stops (20 stops)
+    ("STP_RVR", "RV Road Metro", "Yellow Corridor", 12.9214, 77.5800, 295.0, 415.0, 0, 0.0, "ONLINE"),
+    ("STP_RGD", "Ragigudda Temple", "Yellow Corridor", 12.9173, 77.5907, 335.0, 410.0, 0, 0.0, "ONLINE"),
     ("STP_BTM", "BTM Layout 2nd Stage", "Yellow Corridor", 12.9166, 77.6101, 435.0, 430.0, 0, 0.0, "ONLINE"),
+    ("STP_UDP", "Udupi Garden", "Yellow Corridor", 12.9168, 77.6155, 465.0, 440.0, 0, 0.0, "ONLINE"),
     ("STP_SLK_JNC", "Central Silk Board Junction", "Yellow Corridor", 12.9177, 77.6248, 515.0, 445.0, 0, 0.0, "ONLINE"),
+    ("STP_RPN", "Roopena Agrahara", "Yellow Corridor", 12.9095, 77.6245, 520.0, 458.0, 0, 0.0, "ONLINE"),
     ("STP_BMH", "Bommanahalli", "Yellow Corridor", 12.9016, 77.6238, 525.0, 472.0, 0, 0.0, "ONLINE"),
-    ("STP_KDL", "Kudlu Gate", "Yellow Corridor", 12.8856, 77.6410, 565.0, 475.0, 0, 0.0, "ONLINE"),
-    ("STP_HSR", "Hosa Road", "Yellow Corridor", 12.8690, 77.6545, 605.0, 470.0, 0, 0.0, "ONLINE"),
-    ("STP_EC1", "Electronic City Phase 1", "Yellow Corridor", 12.8452, 77.6602, 635.0, 462.0, 0, 0.0, "ONLINE"),
-    ("STP_EC2", "Electronic City Phase 2", "Yellow Corridor", 12.8388, 77.6780, 725.0, 468.0, 0, 0.0, "ONLINE"),
-    ("STP_BMD", "Bommasandra Industrial Area", "Yellow Corridor", 12.8085, 77.6960, 795.0, 480.0, 0, 0.0, "ONLINE"),
-    # Pink Line Corridor Feeder Stops
-    ("STP_KLN", "Kalena Agrahara", "Pink Corridor", 12.8742, 77.5960, 365.0, 480.0, 0, 0.0, "ONLINE"),
-    ("STP_HLM", "Hulimavu Gate", "Pink Corridor", 12.8810, 77.5990, 370.0, 456.0, 0, 0.0, "ONLINE"),
-    ("STP_IMB", "IIMB Bannerghatta Road", "Pink Corridor", 12.8958, 77.6022, 375.0, 432.0, 0, 0.0, "ONLINE"),
-    ("STP_JPN4", "JP Nagar 4th Phase", "Pink Corridor", 12.9055, 77.6010, 378.0, 408.0, 0, 0.0, "ONLINE"),
+    ("STP_GRV", "Garvebhavipalya", "Yellow Corridor", 12.8975, 77.6305, 545.0, 482.0, 0, 0.0, "ONLINE"),
+    ("STP_HGS", "Hongasandra", "Yellow Corridor", 12.8935, 77.6285, 555.0, 462.0, 0, 0.0, "ONLINE"),
+    ("STP_KDL", "Kudlu Gate", "Yellow Corridor", 12.8856, 77.6410, 575.0, 475.0, 0, 0.0, "ONLINE"),
+    ("STP_SNG", "Singasandra", "Yellow Corridor", 12.8780, 77.6490, 595.0, 485.0, 0, 0.0, "ONLINE"),
+    ("STP_HSR", "Hosa Road Junction", "Yellow Corridor", 12.8690, 77.6545, 612.0, 468.0, 0, 0.0, "ONLINE"),
+    ("STP_BRT", "Beratena Agrahara", "Yellow Corridor", 12.8588, 77.6615, 630.0, 482.0, 0, 0.0, "ONLINE"),
+    ("STP_KNP", "Konappana Agrahara", "Yellow Corridor", 12.8485, 77.6650, 648.0, 486.0, 0, 0.0, "ONLINE"),
+    ("STP_EC1", "Electronic City Phase 1", "Yellow Corridor", 12.8452, 77.6602, 665.0, 456.0, 0, 0.0, "ONLINE"),
+    ("STP_EC2", "Electronic City Phase 2", "Yellow Corridor", 12.8388, 77.6780, 718.0, 468.0, 0, 0.0, "ONLINE"),
+    ("STP_HSK", "Huskur Gate", "Yellow Corridor", 12.8280, 77.6845, 745.0, 482.0, 0, 0.0, "ONLINE"),
+    ("STP_HBG", "Hebbagodi", "Yellow Corridor", 12.8195, 77.6905, 772.0, 472.0, 0, 0.0, "ONLINE"),
+    ("STP_BMD", "Bommasandra Industrial Area", "Yellow Corridor", 12.8085, 77.6960, 805.0, 482.0, 0, 0.0, "ONLINE"),
+    # Pink Line Corridor Feeder Stops (22 stops; Jayadeva Hospital & MG Road shared)
+    ("STP_KLN", "Kalena Agrahara", "Pink Corridor", 12.8742, 77.5960, 360.0, 486.0, 0, 0.0, "ONLINE"),
+    ("STP_GTG", "Gottigere", "Pink Corridor", 12.8645, 77.5895, 325.0, 486.0, 0, 0.0, "ONLINE"),
+    ("STP_HLM", "Hulimavu Gate", "Pink Corridor", 12.8810, 77.5990, 365.0, 462.0, 0, 0.0, "ONLINE"),
+    ("STP_ARK", "Arekere Gate", "Pink Corridor", 12.8885, 77.6005, 370.0, 446.0, 0, 0.0, "ONLINE"),
+    ("STP_IMB", "IIMB Bannerghatta Road", "Pink Corridor", 12.8958, 77.6022, 375.0, 430.0, 0, 0.0, "ONLINE"),
+    ("STP_BLK", "Bilekahalli", "Pink Corridor", 12.9005, 77.6045, 405.0, 420.0, 0, 0.0, "ONLINE"),
+    ("STP_JPN4", "JP Nagar 4th Phase", "Pink Corridor", 12.9055, 77.6010, 378.0, 405.0, 0, 0.0, "ONLINE"),
     ("STP_JYD", "Jayadeva Hospital", "Pink Corridor", 12.9166, 77.6001, 385.0, 382.0, 0, 0.0, "ONLINE"),
+    ("STP_TVR", "Tavarekere", "Pink Corridor", 12.9278, 77.6030, 386.0, 358.0, 0, 0.0, "ONLINE"),
     ("STP_DRY", "Dairy Circle", "Pink Corridor", 12.9368, 77.6035, 388.0, 332.0, 0, 0.0, "ONLINE"),
+    ("STP_WLS", "Wilson Garden", "Pink Corridor", 12.9465, 77.5980, 365.0, 305.0, 0, 0.0, "ONLINE"),
+    ("STP_LKS", "Lakkasandra", "Pink Corridor", 12.9448, 77.6020, 390.0, 286.0, 0, 0.0, "ONLINE"),
     ("STP_LNG", "Langford Town", "Pink Corridor", 12.9570, 77.6010, 375.0, 255.0, 0, 0.0, "ONLINE"),
+    ("STP_RCH", "Richmond Circle", "Pink Corridor", 12.9665, 77.5985, 358.0, 215.0, 0, 0.0, "ONLINE"),
     ("STP_SHV_BUS", "Shivajinagar Bus Station", "Pink Corridor", 12.9857, 77.6047, 422.0, 130.0, 0, 0.0, "ONLINE"),
     ("STP_CNT", "Bangalore Cantonment", "Pink Corridor", 12.9935, 77.5990, 405.0, 92.0, 0, 0.0, "ONLINE"),
+    ("STP_PTT", "Pottery Town", "Pink Corridor", 13.0018, 77.6075, 425.0, 82.0, 0, 0.0, "ONLINE"),
     ("STP_TNR", "Tannery Road", "Pink Corridor", 13.0098, 77.6120, 448.0, 72.0, 0, 0.0, "ONLINE"),
+    ("STP_VNK", "Venkateshpura", "Pink Corridor", 13.0180, 77.6155, 462.0, 64.0, 0, 0.0, "ONLINE"),
+    ("STP_KDG", "Kadugondanahalli", "Pink Corridor", 13.0285, 77.6165, 478.0, 54.0, 0, 0.0, "ONLINE"),
     ("STP_NGW", "Nagawara Junction", "Pink Corridor", 13.0445, 77.6200, 495.0, 46.0, 0, 0.0, "ONLINE"),
 ]
 
@@ -141,8 +162,8 @@ ROUTES_SEED: List[Tuple[str, str, str, List[str], int, int, float]] = [
     (
         "RT_356CW",
         "356CW",
-        "Banashankari – Jayadeva Hospital – Central Silk Board – Electronic City – Bommasandra",
-        ["STP_BSK", "STP_JYD", "STP_BTM", "STP_SLK_JNC", "STP_BMH", "STP_KDL", "STP_HSR", "STP_EC1", "STP_EC2", "STP_BMD"],
+        "Banashankari – RV Road – Jayadeva – Silk Board – Electronic City – Bommasandra",
+        ["STP_BSK", "STP_RVR", "STP_RGD", "STP_JYD", "STP_BTM", "STP_SLK_JNC", "STP_RPN", "STP_BMH", "STP_GRV", "STP_HGS", "STP_KDL", "STP_SNG", "STP_HSR", "STP_BRT", "STP_KNP", "STP_EC1", "STP_EC2", "STP_HSK", "STP_HBG", "STP_BMD"],
         2,
         2,
         56.0,
@@ -150,8 +171,8 @@ ROUTES_SEED: List[Tuple[str, str, str, List[str], int, int, float]] = [
     (
         "RT_365",
         "365",
-        "Majestic – Langford Town – Dairy Circle – Jayadeva Hospital – IIMB – Kalena Agrahara",
-        ["STP_MAJ", "STP_LNG", "STP_DRY", "STP_JYD", "STP_JPN4", "STP_IMB", "STP_HLM", "STP_KLN"],
+        "Majestic – Richmond Circle – Langford Town – Dairy Circle – Jayadeva – Gottigere",
+        ["STP_MAJ", "STP_RCH", "STP_LNG", "STP_WLS", "STP_LKS", "STP_DRY", "STP_TVR", "STP_JYD", "STP_JPN4", "STP_BLK", "STP_IMB", "STP_ARK", "STP_HLM", "STP_KLN", "STP_GTG"],
         2,
         2,
         49.0,
@@ -159,8 +180,8 @@ ROUTES_SEED: List[Tuple[str, str, str, List[str], int, int, float]] = [
     (
         "RT_366",
         "366",
-        "Shivajinagar – MG Road – Dairy Circle – Jayadeva Hospital – Kalena Agrahara",
-        ["STP_SHV_BUS", "STP_MGR", "STP_DRY", "STP_JYD", "STP_IMB", "STP_HLM", "STP_KLN"],
+        "Shivajinagar – MG Road – Richmond Circle – Dairy Circle – Jayadeva – Gottigere",
+        ["STP_SHV_BUS", "STP_MGR", "STP_RCH", "STP_LNG", "STP_DRY", "STP_JYD", "STP_IMB", "STP_HLM", "STP_KLN", "STP_GTG"],
         1,
         1,
         44.0,
@@ -168,8 +189,8 @@ ROUTES_SEED: List[Tuple[str, str, str, List[str], int, int, float]] = [
     (
         "RT_500CA",
         "500CA",
-        "Hebbal – Nagawara – KR Puram – Marathahalli – Central Silk Board – BTM – Jayadeva",
-        ["STP_HBL", "STP_NGW", "STP_KRP", "STP_MRT", "STP_SLK", "STP_SLK_JNC", "STP_BTM", "STP_JYD"],
+        "Hebbal – Nagawara – KR Puram – Marathahalli – Central Silk Board – Udupi Garden – RV Road",
+        ["STP_HBL", "STP_NGW", "STP_KRP", "STP_MRT", "STP_SLK", "STP_SLK_JNC", "STP_UDP", "STP_BTM", "STP_JYD", "STP_RVR"],
         2,
         2,
         64.0,
@@ -177,8 +198,8 @@ ROUTES_SEED: List[Tuple[str, str, str, List[str], int, int, float]] = [
     (
         "RT_G3",
         "G-3",
-        "MG Road – Langford Town – Koramangala – Silk Board – Electronic City Phase 1 & 2",
-        ["STP_MGR", "STP_LNG", "STP_KRM", "STP_SLK", "STP_SLK_JNC", "STP_EC1", "STP_EC2"],
+        "MG Road – Richmond Circle – Langford Town – Koramangala – Silk Board – Electronic City",
+        ["STP_MGR", "STP_RCH", "STP_LNG", "STP_KRM", "STP_SLK", "STP_SLK_JNC", "STP_BRT", "STP_KNP", "STP_EC1", "STP_EC2"],
         1,
         1,
         53.0,
@@ -186,8 +207,8 @@ ROUTES_SEED: List[Tuple[str, str, str, List[str], int, int, float]] = [
     (
         "RT_290E",
         "290E",
-        "Shivajinagar – Cantonment – Tannery Road – Nagawara Junction – Hebbal",
-        ["STP_SHV_BUS", "STP_SHV", "STP_CNT", "STP_TNR", "STP_NGW", "STP_HBL"],
+        "Shivajinagar – Cantonment – Pottery Town – Tannery Road – Venkateshpura – Nagawara – Hebbal",
+        ["STP_SHV_BUS", "STP_SHV", "STP_CNT", "STP_PTT", "STP_TNR", "STP_VNK", "STP_KDG", "STP_NGW", "STP_HBL"],
         2,
         2,
         45.0,
@@ -195,15 +216,24 @@ ROUTES_SEED: List[Tuple[str, str, str, List[str], int, int, float]] = [
     (
         "RT_MF12",
         "MF-12",
-        "BTM Layout – Central Silk Board – Bommanahalli – Kudlu Gate – Hosa Road – Electronic City",
-        ["STP_BTM", "STP_SLK_JNC", "STP_BMH", "STP_KDL", "STP_HSR", "STP_ECY", "STP_EC1"],
+        "RV Road – Jayadeva – Udupi Garden – Silk Board – Bommanahalli – Hosa Road – Electronic City",
+        ["STP_RVR", "STP_RGD", "STP_JYD", "STP_BTM", "STP_UDP", "STP_SLK_JNC", "STP_RPN", "STP_BMH", "STP_HGS", "STP_KDL", "STP_SNG", "STP_HSR", "STP_ECY", "STP_EC1"],
         2,
         2,
         51.0,
     ),
+    (
+        "RT_342F",
+        "342F",
+        "Koramangala – Tavarekere – Dairy Circle – Jayadeva – Bilekahalli – Banashankari",
+        ["STP_KRM", "STP_TVR", "STP_DRY", "STP_JYD", "STP_BLK", "STP_JPN4", "STP_BSK", "STP_RVR"],
+        2,
+        2,
+        47.0,
+    ),
 ]
 
-# 32 buses across 17 BMTC corridors (keeping BUS_101..BUS_120 intact and adding BUS_121..BUS_132)
+# 34 buses across 18 BMTC corridors (keeping BUS_101..BUS_132 intact and adding BUS_133..BUS_134)
 BUSES_SEED = [
     # RT_201R (5 under-loaded donor buses)
     ("BUS_101", "KA-01-F-101", "RT_201R", 60, "STP_BSK", "STP_JYN", 0.35, "FORWARD", 18, 18, ["STP_BSK"], ["STP_JYN", "STP_KRM", "STP_IND"], None, "IN_TRANSIT"),
@@ -254,6 +284,9 @@ BUSES_SEED = [
     # RT_MF12 (2 Yellow Line Metro Feeder buses)
     ("BUS_131", "KA-01-F-131", "RT_MF12", 60, "STP_BMH", "STP_KDL", 0.40, "FORWARD", 24, 24, ["STP_BTM", "STP_SLK_JNC", "STP_BMH"], ["STP_KDL", "STP_HSR", "STP_ECY", "STP_EC1"], None, "IN_TRANSIT"),
     ("BUS_132", "KA-01-F-132", "RT_MF12", 60, "STP_HSR", "STP_ECY", 0.50, "FORWARD", 26, 26, ["STP_SLK_JNC", "STP_BMH", "STP_KDL", "STP_HSR"], ["STP_ECY", "STP_EC1"], None, "IN_TRANSIT"),
+    # RT_342F (2 South-Central Pink/Yellow feeder buses)
+    ("BUS_133", "KA-01-F-133", "RT_342F", 60, "STP_TVR", "STP_DRY", 0.35, "FORWARD", 32, 32, ["STP_KRM", "STP_TVR"], ["STP_DRY", "STP_JYD", "STP_BLK", "STP_JPN4", "STP_BSK", "STP_RVR"], None, "IN_TRANSIT"),
+    ("BUS_134", "KA-01-F-134", "RT_342F", 60, "STP_BLK", "STP_JPN4", 0.45, "FORWARD", 30, 30, ["STP_DRY", "STP_JYD", "STP_BLK"], ["STP_JPN4", "STP_BSK", "STP_RVR"], None, "IN_TRANSIT"),
 ]
 
 
@@ -390,24 +423,35 @@ def seed_database(db_path: str = DEFAULT_DB_PATH) -> None:
 
 
 def sync_seed_catalog(db_path: str = DEFAULT_DB_PATH) -> None:
-    """Idempotently add any new stops, routes, or buses to an existing SQLite DB."""
+    """Idempotently add or refresh seed stops, routes, and buses in an existing SQLite DB."""
     conn = get_connection(db_path)
     try:
         conn.executemany(
             """
-            INSERT OR IGNORE INTO stops (
+            INSERT INTO stops (
                 stop_id, name, area, lat, lon, graph_x, graph_y,
                 waiting_count, surge_rate, comm_status
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(stop_id) DO UPDATE SET
+                name = excluded.name,
+                area = excluded.area,
+                lat = excluded.lat,
+                lon = excluded.lon,
+                graph_x = excluded.graph_x,
+                graph_y = excluded.graph_y
             """,
             STOPS_SEED,
         )
         conn.executemany(
             """
-            INSERT OR IGNORE INTO routes (
+            INSERT INTO routes (
                 route_id, route_code, route_name, ordered_stop_ids,
                 base_bus_count, active_bus_count, ml_predicted_demand
             ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(route_id) DO UPDATE SET
+                route_code = excluded.route_code,
+                route_name = excluded.route_name,
+                ordered_stop_ids = excluded.ordered_stop_ids
             """,
             [
                 (rid, code, rname, json.dumps(sids), base_c, act_c, dem)
