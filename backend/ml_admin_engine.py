@@ -44,6 +44,15 @@ class AdminMLEngine:
             "STP_MAJ",
             "STP_IND",
             "STP_MRT",
+            "STP_YPR",
+            "STP_HBL",
+            "STP_MGR",
+            "STP_SHV",
+            "STP_VJN",
+            "STP_KNG",
+            "STP_KRP",
+            "STP_WFD",
+            "STP_ECY",
         ]
         base_demands = {
             "STP_BSG": 24.0,
@@ -54,6 +63,15 @@ class AdminMLEngine:
             "STP_MAJ": 36.0,
             "STP_IND": 28.0,
             "STP_MRT": 46.0,
+            "STP_YPR": 32.0,
+            "STP_HBL": 38.0,
+            "STP_MGR": 26.0,
+            "STP_SHV": 29.0,
+            "STP_VJN": 27.0,
+            "STP_KNG": 25.0,
+            "STP_KRP": 39.0,
+            "STP_WFD": 44.0,
+            "STP_ECY": 47.0,
         }
         self._area_index = {sid: idx for idx, sid in enumerate(stop_ids)}
 

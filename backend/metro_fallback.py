@@ -1,89 +1,55 @@
 from __future__ import annotations
 
 import json
+import math
 from typing import Any, Dict, List, Optional
 
 from database import DEFAULT_DB_PATH, get_connection
 
-# Real Bengaluru Namma Metro Purple & Green Line ordered station lists
-PURPLE_LINE_STATIONS: List[str] = [
-    "Whitefield (Kadugodi)",
-    "Hopefarm Channasandra",
-    "Kadugodi Tree Park",
-    "Pattandur Agrahara",
-    "Sri Sathya Sai Hospital",
-    "Nallurhalli",
-    "Kundalahalli",
-    "Seetharampalya",
-    "Hoodi",
-    "Garudacharapalya",
-    "Singayyanapalya",
-    "KR Pura",
-    "Benniganahalli",
-    "Baiyappanahalli",
-    "Swami Vivekananda Road",
-    "Indiranagar",
-    "Halasuru",
-    "Trinity",
-    "MG Road",
-    "Cubbon Park",
-    "Vidhana Soudha",
-    "Sir M Visvesvaraya",
-    "Majestic",
-    "Krantivira Sangolli Rayanna",
-    "Magadi Road",
-    "Hosahalli",
-    "Vijayanagar",
-    "Attiguppe",
-    "Deepanjali Nagar",
-    "Mysuru Road",
-    "Nayandahalli",
-    "Rajarajeshwari Nagar",
-    "Jnanabharathi",
-    "Pattanagere",
-    "Kengeri Bus Terminal",
-    "Kengeri",
-    "Challaghatta",
+# Real Bengaluru Namma Metro Purple & Green Line station catalogs with coordinates & interchange flags
+PURPLE_LINE_STATION_META: List[Dict[str, Any]] = [
+    {"name": "Challaghatta", "line": "Purple", "lat": 12.9056, "lon": 77.4545, "interchange": False},
+    {"name": "Kengeri", "line": "Purple", "lat": 12.9080, "lon": 77.4765, "interchange": False},
+    {"name": "Vijayanagar", "line": "Purple", "lat": 12.9707, "lon": 77.5374, "interchange": False},
+    {"name": "Magadi Road", "line": "Purple", "lat": 12.9756, "lon": 77.5553, "interchange": False},
+    {"name": "Majestic", "line": "Purple", "lat": 12.9767, "lon": 77.5713, "interchange": True},
+    {"name": "Vidhana Soudha", "line": "Purple", "lat": 12.9796, "lon": 77.5906, "interchange": False},
+    {"name": "Cubbon Park", "line": "Purple", "lat": 12.9809, "lon": 77.5975, "interchange": False},
+    {"name": "MG Road", "line": "Purple", "lat": 12.9756, "lon": 77.6066, "interchange": False},
+    {"name": "Trinity", "line": "Purple", "lat": 12.9730, "lon": 77.6170, "interchange": False},
+    {"name": "Indiranagar", "line": "Purple", "lat": 12.9784, "lon": 77.6387, "interchange": False},
+    {"name": "Baiyappanahalli", "line": "Purple", "lat": 12.9907, "lon": 77.6524, "interchange": False},
+    {"name": "KR Pura", "line": "Purple", "lat": 12.9999, "lon": 77.6776, "interchange": False},
+    {"name": "Whitefield (Kadugodi)", "line": "Purple", "lat": 12.9956, "lon": 77.7574, "interchange": False},
 ]
 
-GREEN_LINE_STATIONS: List[str] = [
-    "Madavara",
-    "Chikkabidarakallu",
-    "Manjunath Nagar",
-    "Nagasandra",
-    "Dasarahalli",
-    "Jalahalli",
-    "Peenya Industry",
-    "Peenya",
-    "Goraguntepalya",
-    "Yeshwanthpur",
-    "Sandal Soap Factory",
-    "Mahalakshmi",
-    "Rajajinagar",
-    "Kuvempu Road",
-    "Srirampura",
-    "Mantri Square Sampige Road",
-    "Majestic",
-    "Chickpete",
-    "KR Market",
-    "National College",
-    "Lalbagh",
-    "South End Circle",
-    "Jayanagar",
-    "Rashtreeya Vidyalaya Road",
-    "Banashankari",
-    "Jaya Prakash Nagar",
-    "Yelachenahalli",
-    "Konanakunte Cross",
-    "Doddakallasandra",
-    "Vajarahalli",
-    "Talaghattapura",
-    "Silk Institute",
+GREEN_LINE_STATION_META: List[Dict[str, Any]] = [
+    {"name": "Nagasandra", "line": "Green", "lat": 13.0480, "lon": 77.5001, "interchange": False},
+    {"name": "Peenya Industry", "line": "Green", "lat": 13.0363, "lon": 77.5255, "interchange": False},
+    {"name": "Yeshwantpur", "line": "Green", "lat": 13.0233, "lon": 77.5504, "interchange": False},
+    {"name": "Malleswaram (Mantri Square)", "line": "Green", "lat": 12.9906, "lon": 77.5707, "interchange": False},
+    {"name": "Majestic", "line": "Green", "lat": 12.9767, "lon": 77.5713, "interchange": True},
+    {"name": "Chickpete", "line": "Green", "lat": 12.9702, "lon": 77.5747, "interchange": False},
+    {"name": "KR Market", "line": "Green", "lat": 12.9636, "lon": 77.5762, "interchange": False},
+    {"name": "National College", "line": "Green", "lat": 12.9506, "lon": 77.5738, "interchange": False},
+    {"name": "Lalbagh", "line": "Green", "lat": 12.9464, "lon": 77.5800, "interchange": False},
+    {"name": "South End Circle", "line": "Green", "lat": 12.9383, "lon": 77.5801, "interchange": False},
+    {"name": "Jayanagar", "line": "Green", "lat": 12.9295, "lon": 77.5801, "interchange": False},
+    {"name": "RV Road", "line": "Green", "lat": 12.9214, "lon": 77.5800, "interchange": True},
+    {"name": "Banashankari", "line": "Green", "lat": 12.9154, "lon": 77.5736, "interchange": False},
+    {"name": "JP Nagar", "line": "Green", "lat": 12.9073, "lon": 77.5731, "interchange": False},
+    {"name": "Yelachenahalli", "line": "Green", "lat": 12.8960, "lon": 77.5702, "interchange": False},
+    {"name": "Konanakunte Cross", "line": "Green", "lat": 12.8848, "lon": 77.5625, "interchange": False},
+    {"name": "Silk Institute", "line": "Green", "lat": 12.8617, "lon": 77.5446, "interchange": False},
 ]
+
+PURPLE_LINE_STATIONS: List[str] = [s["name"] for s in PURPLE_LINE_STATION_META]
+GREEN_LINE_STATIONS: List[str] = [s["name"] for s in GREEN_LINE_STATION_META]
+METRO_STATIONS: List[Dict[str, Any]] = GREEN_LINE_STATION_META + PURPLE_LINE_STATION_META
 
 INTERCHANGE_STATION = "Majestic"
 
-# Map existing BMTC stops in TransitPulse to nearest Green/Purple Line Metro station
+# Map BMTC bus stops in TransitPulse to nearest Green/Purple Line Metro station
 STOP_TO_METRO: Dict[str, Optional[Dict[str, Any]]] = {
     "STP_MAJ": {
         "station": "Majestic",
@@ -110,9 +76,46 @@ STOP_TO_METRO: Dict[str, Optional[Dict[str, Any]]] = {
         "lines": ["Purple Line"],
         "primary_line": "Purple Line",
     },
+    "STP_YPR": {
+        "station": "Yeshwantpur",
+        "lines": ["Green Line"],
+        "primary_line": "Green Line",
+    },
+    "STP_VJN": {
+        "station": "Vijayanagar",
+        "lines": ["Purple Line"],
+        "primary_line": "Purple Line",
+    },
+    "STP_KNG": {
+        "station": "Kengeri",
+        "lines": ["Purple Line"],
+        "primary_line": "Purple Line",
+    },
+    "STP_MGR": {
+        "station": "MG Road",
+        "lines": ["Purple Line"],
+        "primary_line": "Purple Line",
+    },
+    "STP_SHV": {
+        "station": "Cubbon Park",
+        "lines": ["Purple Line"],
+        "primary_line": "Purple Line",
+    },
+    "STP_KRP": {
+        "station": "KR Pura",
+        "lines": ["Purple Line"],
+        "primary_line": "Purple Line",
+    },
+    "STP_WFD": {
+        "station": "Whitefield (Kadugodi)",
+        "lines": ["Purple Line"],
+        "primary_line": "Purple Line",
+    },
     "STP_SLK": None,
     "STP_KRM": None,
     "STP_MRT": None,
+    "STP_HBL": None,
+    "STP_ECY": None,
 }
 
 _LINE_STATIONS: Dict[str, List[str]] = {
@@ -121,17 +124,50 @@ _LINE_STATIONS: Dict[str, List[str]] = {
 }
 
 
+def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    r = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2.0 * r * math.asin(math.sqrt(a))
+
+
+def find_nearest_metro_station(lat: float, lon: float, max_km: float = 2.5) -> Optional[Dict[str, Any]]:
+    """Find nearest Green/Purple Metro station within max_km of a coordinate."""
+    best: Optional[Dict[str, Any]] = None
+    best_dist = float("inf")
+    for st in METRO_STATIONS:
+        d = _haversine_km(lat, lon, float(st["lat"]), float(st["lon"]))
+        if d < best_dist:
+            best_dist = d
+            best = {**st, "distance_km": round(d, 2)}
+    if best and best_dist <= max_km:
+        return best
+    return None
+
+
+def get_metro_catalog() -> Dict[str, Any]:
+    """Return Green Line, Purple Line, interchange metadata, and BMTC stop mapping."""
+    return {
+        "green_line": GREEN_LINE_STATION_META,
+        "purple_line": PURPLE_LINE_STATION_META,
+        "interchanges": ["Majestic", "RV Road"],
+        "stop_mapping": STOP_TO_METRO,
+    }
+
+
 def calculate_bmrcl_fare(station_count: int) -> int:
-    """Compute realistic BMRCL metro fare from station hop count."""
+    """Compute realistic BMRCL metro fare (₹10–₹60) from station hop count."""
     if station_count <= 2:
         return 10
-    if station_count <= 5:
+    if station_count <= 4:
         return 20
-    if station_count <= 9:
+    if station_count <= 7:
         return 30
-    if station_count <= 14:
+    if station_count <= 10:
         return 40
-    if station_count <= 19:
+    if station_count <= 14:
         return 50
     return 60
 
@@ -151,9 +187,27 @@ def _line_color_meta(line_name: str) -> Dict[str, str]:
     return {"name": "Green Line", "short": "Green", "hex": "#16a34a"}
 
 
+def _resolve_station_meta(stop_or_station: str) -> Optional[Dict[str, Any]]:
+    """Resolve either a BMTC stop_id (STP_*) or direct Metro station name."""
+    if stop_or_station in STOP_TO_METRO:
+        return STOP_TO_METRO[stop_or_station]
+    matches: List[str] = []
+    if stop_or_station in PURPLE_LINE_STATIONS:
+        matches.append("Purple Line")
+    if stop_or_station in GREEN_LINE_STATIONS:
+        matches.append("Green Line")
+    if matches:
+        return {
+            "station": stop_or_station,
+            "lines": matches,
+            "primary_line": "Purple & Green Interchange" if len(matches) > 1 else matches[0],
+        }
+    return None
+
+
 def _compute_metro_trip(origin_stop_id: str, dest_stop_id: str) -> Optional[Dict[str, Any]]:
-    orig_meta = STOP_TO_METRO.get(origin_stop_id)
-    dest_meta = STOP_TO_METRO.get(dest_stop_id)
+    orig_meta = _resolve_station_meta(origin_stop_id)
+    dest_meta = _resolve_station_meta(dest_stop_id)
     if not orig_meta or not dest_meta:
         return None
 
@@ -309,7 +363,7 @@ def get_metro_alternative_from_db(
     include_even_if_uncrowded: bool = False,
 ) -> Optional[Dict[str, Any]]:
     """Query live buses, routes, and corridor queue count from SQLite and evaluate Metro fallback."""
-    if not STOP_TO_METRO.get(origin_stop_id) or not STOP_TO_METRO.get(dest_stop_id):
+    if not _resolve_station_meta(origin_stop_id) or not _resolve_station_meta(dest_stop_id):
         return None
 
     conn = get_connection(db_path)

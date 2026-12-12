@@ -67,7 +67,7 @@ def test_locate_fallback_and_passenger_api_lifecycle():
     # Health & stops
     assert client.get("/api/health").status_code == 200
     stops = client.get("/api/stops").json()
-    assert len(stops) == 8
+    assert len(stops) == 17
 
     # GPS near Silk Board
     loc_slk = client.post("/api/passenger/locate", json={"lat": 12.9177, "lon": 77.6238}).json()
@@ -134,5 +134,5 @@ def test_locate_fallback_and_passenger_api_lifecycle():
     # WebSocket /ws/live initial snapshot
     with client.websocket_connect("/ws/live") as ws:
         snap = ws.receive_json()
-        assert len(snap["stops"]) == 8
-        assert len(snap["buses"]) == 12
+        assert len(snap["stops"]) == 17
+        assert len(snap["buses"]) == 20

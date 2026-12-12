@@ -158,6 +158,11 @@ async def locate_stop(payload: LocateRequest) -> dict:
         return ps.locate_nearest_stop(payload.lat, payload.lon)
 
 
+@app.get("/api/metro/stations")
+async def get_metro_stations() -> dict:
+    return metro_fallback.get_metro_catalog()
+
+
 @app.get("/api/metro/check")
 async def check_metro_alternative(
     origin: str,

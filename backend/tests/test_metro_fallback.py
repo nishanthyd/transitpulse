@@ -152,4 +152,35 @@ def test_metro_check_endpoint_with_waiting_corridor_gate():
     res1 = client.get("/api/metro/check", params={"origin": "STP_BSK", "dest": "STP_IND"})
     assert res1.json()["available"] is False
 
+    # Verify /api/metro/stations catalog & newly added Green/Purple stations
+    cat = client.get("/api/metro/stations").json()
+    green_names = [s["name"] for s in cat["green_line"]]
+    purple_names = [s["name"] for s in cat["purple_line"]]
+    assert "Nagasandra" in green_names and "Yeshwantpur" in green_names and "Silk Institute" in green_names
+    assert "Challaghatta" in purple_names and "Kengeri" in purple_names and "Whitefield (Kadugodi)" in purple_names
+
+    # Kengeri TTMC -> Whitefield ITPL on Purple Line (no interchange)
+    res_pw = client.get(
+        "/api/metro/check",
+        params={"origin": "STP_KNG", "dest": "STP_WFD", "include_even_if_uncrowded": "true"},
+    )
+    assert res_pw.status_code == 200
+    alt_pw = res_pw.json()["metro_alternative"]
+    assert alt_pw["board_station"] == "Kengeri"
+    assert alt_pw["exit_station"] == "Whitefield (Kadugodi)"
+    assert alt_pw["needs_interchange"] is False
+    assert 10 <= alt_pw["fare"] <= 60
+
+    # Yeshwantpur TTMC -> Banashankari on Green Line (no interchange)
+    res_gr = client.get(
+        "/api/metro/check",
+        params={"origin": "STP_YPR", "dest": "STP_BSK", "include_even_if_uncrowded": "true"},
+    )
+    assert res_gr.status_code == 200
+    alt_gr = res_gr.json()["metro_alternative"]
+    assert alt_gr["board_station"] == "Yeshwantpur"
+    assert alt_gr["exit_station"] == "Banashankari"
+    assert alt_gr["board_line"] == "Green Line"
+    assert 10 <= alt_gr["fare"] <= 60
+
     client.post("/api/demo/reset").raise_for_status()

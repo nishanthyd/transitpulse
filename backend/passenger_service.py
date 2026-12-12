@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Literal, Optional
 
 from database import DEFAULT_DB_PATH, ensure_bus_columns, get_connection, init_db
 from metro_fallback import get_metro_alternative, get_metro_alternative_from_db
-from seed_data import seed_database
+from seed_data import seed_database, sync_seed_catalog
 
 
 PRIORITY_WEIGHTS: Dict[str, float] = {
@@ -36,11 +36,13 @@ def ensure_db_initialized(db_path: str = DEFAULT_DB_PATH) -> None:
             conn.close()
             init_db(db_path, reset=True)
             seed_database(db_path)
+            return
     finally:
         try:
             conn.close()
         except Exception:
             pass
+    sync_seed_catalog(db_path)
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
