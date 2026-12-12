@@ -43,6 +43,10 @@ button {
   gap: 16px;
 }
 
+.mobile-frame.has-bottom-metro {
+  padding-bottom: 92px;
+}
+
 .header-bar {
   display: flex;
   align-items: center;
@@ -528,4 +532,306 @@ button {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.bottom-metro-dock {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  width: calc(100% - 32px);
+  max-width: 428px;
+  z-index: 30;
+}
+
+.bottom-metro-btn {
+  width: 100%;
+  border: none;
+  border-radius: 14px;
+  padding: 13px 15px;
+  background: linear-gradient(135deg, #7e22ce 0%, #15803d 100%);
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  box-shadow: 0 10px 26px rgba(126, 34, 206, 0.28);
+}
+
+.bottom-metro-btn:hover {
+  filter: brightness(1.04);
+}
+
+.bottom-metro-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+
+.bottom-metro-tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.2);
+  padding: 3px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.metro-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.metro-page-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.metro-back-btn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 7px 13px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.metro-brand-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #f3e8ff;
+  color: #7e22ce;
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 6px 12px;
+  border-radius: 999px;
+}
+
+.metro-hero-card {
+  background: linear-gradient(145deg, #faf5ff 0%, #f0fdf4 100%);
+  border: 1px solid #e9d5ff;
+  border-radius: 18px;
+  padding: 18px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.metro-hero-eyebrow {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #7e22ce;
+}
+
+.metro-hero-stations {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.metro-station-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  flex: 1;
+}
+
+.metro-station-dir {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.metro-station-name {
+  font-size: 1.04rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.metro-hero-divider {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #7e22ce;
+}
+
+.metro-interchange-alert {
+  background: #ffffff;
+  border-left: 4px solid #7e22ce;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: #1e293b;
+}
+
+.metro-section-card {
+  background: var(--surface);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.metro-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.metro-discount-pill {
+  background: #dcfce7;
+  color: #15803d;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.metro-fare-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.metro-fare-amount {
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: #15803d;
+}
+
+.metro-qr-ticket-card {
+  background: #ffffff;
+  border: 2px solid #7e22ce;
+  border-radius: 18px;
+  padding: 16px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.metro-qr-ticket-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.metro-qr-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: #7e22ce;
+}
+
+.metro-qr-valid {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #15803d;
+  background: #dcfce7;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.metro-qr-body {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.qr-svg-box {
+  width: 96px;
+  height: 96px;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.metro-qr-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.metro-qr-id {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #7e22ce;
+}
+
+.metro-qr-paid {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #15803d;
+  margin-top: 2px;
+}
+
+.metro-page-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.btn-metro-primary {
+  width: 100%;
+  border: none;
+  border-radius: 13px;
+  padding: 14px 16px;
+  background: linear-gradient(135deg, #7e22ce 0%, #15803d 100%);
+  color: #ffffff;
+  font-size: 0.92rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-metro-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-metro-official {
+  width: 100%;
+  border: 1px solid #d8b4fe;
+  background: #ffffff;
+  color: #7e22ce;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.btn-metro-official:hover {
+  background: #faf5ff;
 }
