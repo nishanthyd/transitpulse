@@ -1,0 +1,220 @@
+export const LANG_STORAGE_KEY = "transitpulse_lang";
+
+export const TRANSLATIONS = {
+  en: {
+    brandTitle: "BMTC Bus Request",
+    nammaMetro: "Namma Metro",
+    live: "Live",
+    syncing: "Syncing",
+    fromLabel: "From",
+    toLabel: "To",
+    selectPickupStop: "Select pickup stop",
+    selectDestination: "Select destination",
+    useLocation: "Use My Current Location",
+    findingStop: "Finding nearest stop...",
+    whoTravelling: "Who is Travelling?",
+    tierSenior: "Senior / Differently-Abled",
+    tierStudent: "Student Pass",
+    tierGeneral: "General Rider",
+    tagHighPriority: "High Priority",
+    tagPriority: "Priority",
+    prioHigh: "High Priority",
+    prioStudent: "Student Priority",
+    prioStandard: "Standard Queue",
+    requestBus: "Request Bus",
+    requesting: "Requesting...",
+    waitingAt: "Waiting at",
+    searchingBus: "Searching for best bus...",
+    inLine: "in Line",
+    waitingCountWord: "waiting",
+    nearestScheduledBus: "NEAREST SCHEDULED BUS",
+    busWord: "Bus",
+    arrivingIn: "arriving in",
+    minShort: "min",
+    minsWord: "mins",
+    seatsFree: "seats free",
+    routeWord: "Route",
+    cancelRequest: "Cancel Request",
+    requestCancelled: "Request cancelled.",
+    busDispatchedBadge: "BUS DISPATCHED",
+    busDispatchedTitle: "Dispatched!",
+    headingTo: "Heading to",
+    liveEta: "Live ETA",
+    busArrivedBadge: "BUS ARRIVED",
+    hasArrivedAt: "has arrived at",
+    didYouBoard: "Did you board this bus?",
+    destinationLabel: "Destination",
+    yesBoarded: "Yes, I Boarded",
+    noStillWaiting: "No, Still Waiting",
+    stillInQueue: "You're still in the queue for the next bus.",
+    updateBoardingFailed: "Could not update boarding status.",
+    onBoardBadge: "ON BOARD",
+    onboardBus: "Onboard Bus",
+    pickedUpFrom: "Picked up from",
+    haveSafeTrip: "Have a safe trip!",
+    youAreOnBoard: "You're On Board",
+    finishRide: "Finish Ride / New Request",
+    requestAnotherBus: "Request Another Bus",
+    locationSetTo: "Location set to",
+    nearestStopPrefix: "Nearest stop:",
+    kmAway: "km away",
+    metroAlternative: "Namma Metro Alternative",
+    beatCrowd: "Beat Crowd",
+    metroRouteTag: "Metro",
+    back: "Back",
+    stationByStationRoute: "Station-by-Station Route",
+    stopsWord: "stops",
+    greenLine: "Green Line",
+    purpleLine: "Purple Line",
+    greenShort: "Green",
+    purpleShort: "Purple",
+    viaWord: "via",
+    tagBoard: "Board",
+    tagSwitchTo: "Switch to",
+    tagGetOff: "Get Off",
+    openMetroApp: "Open Namma Metro App ↗",
+    copiedPrefix: "Copied",
+    openingMetroSuffix: "Opening Namma Metro...",
+  },
+  kn: {
+    brandTitle: "BMTC ಬಸ್ ವಿನಂತಿ",
+    nammaMetro: "ನಮ್ಮ ಮೆಟ್ರೋ",
+    live: "ಲೈವ್",
+    syncing: "ಸಿಂಕ್ ಆಗುತ್ತಿದೆ",
+    fromLabel: "ಎಲ್ಲಿಂದ",
+    toLabel: "ಎಲ್ಲಿಗೆ",
+    selectPickupStop: "ಹತ್ತುವ ನಿಲ್ದಾಣ ಆಯ್ಕೆಮಾಡಿ",
+    selectDestination: "ಇಳಿಯುವ ನಿಲ್ದಾಣ ಆಯ್ಕೆಮಾಡಿ",
+    useLocation: "ನನ್ನ ಪ್ರಸ್ತುತ ಸ್ಥಳ ಬಳಸಿ",
+    findingStop: "ಹತ್ತಿರದ ನಿಲ್ದಾಣ ಹುಡುಕಲಾಗುತ್ತಿದೆ...",
+    whoTravelling: "ಯಾರು ಪ್ರಯಾಣಿಸುತ್ತಿದ್ದಾರೆ?",
+    tierSenior: "ಹಿರಿಯ ನಾಗರಿಕರು / ದಿವ್ಯಾಂಗರು",
+    tierStudent: "ವಿದ್ಯಾರ್ಥಿ ಪಾಸ್",
+    tierGeneral: "ಸಾಮಾನ್ಯ ಪ್ರಯಾಣಿಕರು",
+    tagHighPriority: "ಅತಿ ಆದ್ಯತೆ",
+    tagPriority: "ಆದ್ಯತೆ",
+    prioHigh: "ಅತಿ ಆದ್ಯತೆ",
+    prioStudent: "ವಿದ್ಯಾರ್ಥಿ ಆದ್ಯತೆ",
+    prioStandard: "ಸಾಮಾನ್ಯ ಸರತಿ",
+    requestBus: "ಬಸ್ ವಿನಂತಿಸಿ",
+    requesting: "ವಿನಂತಿಸಲಾಗುತ್ತಿದೆ...",
+    waitingAt: "ಕಾಯುತ್ತಿರುವ ನಿಲ್ದಾಣ:",
+    searchingBus: "ಸೂಕ್ತ ಬಸ್ ಹುಡುಕಲಾಗುತ್ತಿದೆ...",
+    inLine: "ಸರತಿಯಲ್ಲಿ",
+    waitingCountWord: "ಕಾಯುತ್ತಿದ್ದಾರೆ",
+    nearestScheduledBus: "ಹತ್ತಿರದ ಬಸ್",
+    busWord: "ಬಸ್",
+    arrivingIn: "ಬರುವ ಸಮಯ",
+    minShort: "ನಿ.",
+    minsWord: "ನಿಮಿಷಗಳು",
+    seatsFree: "ಸೀಟುಗಳು ಖಾಲಿ",
+    routeWord: "ಮಾರ್ಗ",
+    cancelRequest: "ವಿನಂತಿ ರದ್ದುಮಾಡಿ",
+    requestCancelled: "ವಿನಂತಿ ರದ್ದುಗೊಂಡಿದೆ.",
+    busDispatchedBadge: "ಬಸ್ ಕಳುಹಿಸಲಾಗಿದೆ",
+    busDispatchedTitle: "ಬಸ್ ಕಳುಹಿಸಲಾಗಿದೆ!",
+    headingTo: "ನಿಲ್ದಾಣದತ್ತ ಬರುತ್ತಿದೆ:",
+    liveEta: "ಅಂದಾಜು ಸಮಯ",
+    busArrivedBadge: "ಬಸ್ ಬಂದಿದೆ",
+    hasArrivedAt: "ನಿಲ್ದಾಣಕ್ಕೆ ಬಂದಿದೆ",
+    didYouBoard: "ನೀವು ಈ ಬಸ್ ಹತ್ತಿದ್ದೀರಾ?",
+    destinationLabel: "ಗಮ್ಯಸ್ಥಾನ",
+    yesBoarded: "ಹೌದು, ಹತ್ತಿದ್ದೇನೆ",
+    noStillWaiting: "ಇಲ್ಲ, ಇನ್ನೂ ಕಾಯುತ್ತಿದ್ದೇನೆ",
+    stillInQueue: "ನೀವು ಮುಂದಿನ ಬಸ್ ಸರತಿಯಲ್ಲಿ ಮುಂದುವರಿದಿದ್ದೀರಿ.",
+    updateBoardingFailed: "ಹತ್ತುವ ಸ್ಥಿತಿ ನವೀಕರಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
+    onBoardBadge: "ಬಸ್ಸಿನಲ್ಲಿದ್ದೀರಿ",
+    onboardBus: "ಬಸ್ಸಿನಲ್ಲಿ ಪ್ರಯಾಣಿಸುತ್ತಿದ್ದೀರಿ",
+    pickedUpFrom: "ಹತ್ತಿದ ನಿಲ್ದಾಣ:",
+    haveSafeTrip: "ನಿಮ್ಮ ಪ್ರಯಾಣ ಸುಖಕರವಾಗಿರಲಿ!",
+    youAreOnBoard: "ನೀವು ಬಸ್ ಹತ್ತಿದ್ದೀರಿ",
+    finishRide: "ಪ್ರಯಾಣ ಮುಗಿಸಿ / ಹೊಸ ವಿನಂತಿ",
+    requestAnotherBus: "ಮತ್ತೊಂದು ಬಸ್ ವಿನಂತಿಸಿ",
+    locationSetTo: "ನಿಲ್ದಾಣ ಆಯ್ಕೆ:",
+    nearestStopPrefix: "ಹತ್ತಿರದ ನಿಲ್ದಾಣ:",
+    kmAway: "ಕಿ.ಮೀ ದೂರ",
+    metroAlternative: "ನಮ್ಮ ಮೆಟ್ರೋ ಪರ್ಯಾಯ",
+    beatCrowd: "ದಟ್ಟಣೆ ತಪ್ಪಿಸಿ",
+    metroRouteTag: "ಮೆಟ್ರೋ",
+    back: "ಹಿಂದೆ",
+    stationByStationRoute: "ನಿಲ್ದಾಣಗಳ ಮಾರ್ಗ",
+    stopsWord: "ನಿಲ್ದಾಣಗಳು",
+    greenLine: "ಹಸಿರು ಮಾರ್ಗ",
+    purpleLine: "ನೇರಳೆ ಮಾರ್ಗ",
+    greenShort: "ಹಸಿರು",
+    purpleShort: "ನೇರಳೆ",
+    viaWord: "ಮೂಲಕ",
+    tagBoard: "ಹತ್ತಿ",
+    tagSwitchTo: "ಬದಲಿಸಿ:",
+    tagGetOff: "ಇಳಿಯಿರಿ",
+    openMetroApp: "ನಮ್ಮ ಮೆಟ್ರೋ ಆಪ್ ತೆರೆಯಿರಿ",
+    copiedPrefix: "ನಕಲಿಸಲಾಗಿದೆ:",
+    openingMetroSuffix: "ನಮ್ಮ ಮೆಟ್ರೋ ತೆರೆಯಲಾಗುತ್ತಿದೆ...",
+  },
+};
+
+const STOP_NAMES_KN = {
+  STP_MAJ: "ಮೆಜೆಸ್ಟಿಕ್",
+  STP_BSG: "ಬಸವನಗುಡಿ",
+  STP_JYN: "ಜಯನಗರ 4ನೇ ಬ್ಲಾಕ್",
+  STP_BSK: "ಬನಶಂಕರಿ",
+  STP_IND: "ಇಂದಿರಾನಗರ",
+  STP_KRM: "ಕೋರಮಂಗಲ",
+  STP_SLK: "ಸಿಲ್ಕ್ ಬೋರ್ಡ್",
+  STP_MRT: "ಮಾರತಹಳ್ಳಿ",
+  Majestic: "ಮೆಜೆಸ್ಟಿಕ್",
+  Basavanagudi: "ಬಸವನಗುಡಿ",
+  "Jayanagar 4th Block": "ಜಯನಗರ 4ನೇ ಬ್ಲಾಕ್",
+  Banashankari: "ಬನಶಂಕರಿ",
+  Indiranagar: "ಇಂದಿರಾನಗರ",
+  Koramangala: "ಕೋರಮಂಗಲ",
+  "Silk Board": "ಸಿಲ್ಕ್ ಬೋರ್ಡ್",
+  Marathahalli: "ಮಾರತಹಳ್ಳಿ",
+  "National College": "ನ್ಯಾಷನಲ್ ಕಾಲೇಜ್",
+  Lalbagh: "ಲಾಲ್‌ಬಾಗ್",
+  Jayanagar: "ಜಯನಗರ",
+  "MG Road": "ಎಂ.ಜಿ. ರಸ್ತೆ",
+  Chickpete: "ಚಿಕ್ಕಪೇಟೆ",
+  "KR Market": "ಕೆ.ಆರ್. ಮಾರ್ಕೆಟ್",
+  "South End Circle": "ಸೌತ್ ಎಂಡ್ ಸರ್ಕಲ್",
+  "Rashtreeya Vidyalaya Road": "ರಾಷ್ಟ್ರೀಯ ವಿದ್ಯಾಲಯ ರಸ್ತೆ",
+  Halasuru: "ಹಲಸೂರು",
+  Trinity: "ಟ್ರಿನಿಟಿ",
+  "Cubbon Park": "ಕಬ್ಬನ್ ಪಾರ್ಕ್",
+  "Vidhana Soudha": "ವಿಧಾನ ಸೌಧ",
+  "Sir M Visvesvaraya": "ಸರ್ ಎಂ. ವಿಶ್ವೇಶ್ವರಯ್ಯ",
+};
+
+export function stopName(idOrName, lang = "en") {
+  if (!idOrName) return "";
+  if (lang !== "kn") return idOrName;
+  return STOP_NAMES_KN[idOrName] || idOrName;
+}
+
+export const formatStopName = stopName;
+
+export function formatLineLabel(lineName, lang = "en") {
+  const isPurple = String(lineName || "").toLowerCase().includes("purple");
+  if (lang === "kn") {
+    return isPurple ? TRANSLATIONS.kn.purpleLine : TRANSLATIONS.kn.greenLine;
+  }
+  return isPurple ? TRANSLATIONS.en.purpleLine : TRANSLATIONS.en.greenLine;
+}
+
+export function formatLineSummary(metro, lang = "en") {
+  if (!metro) return "";
+  if (lang !== "kn") {
+    return metro.line_summary || metro.board_line;
+  }
+  if (metro.needs_interchange) {
+    const bShort = String(metro.board_line || "").toLowerCase().includes("purple")
+      ? TRANSLATIONS.kn.purpleShort
+      : TRANSLATIONS.kn.greenShort;
+    const eShort = String(metro.exit_line || "").toLowerCase().includes("purple")
+      ? TRANSLATIONS.kn.purpleShort
+      : TRANSLATIONS.kn.greenShort;
+    const inter = stopName(metro.interchange || "Majestic", "kn");
+    return `${bShort} → ${eShort} (${inter} ${TRANSLATIONS.kn.viaWord})`;
+  }
+  return formatLineLabel(metro.board_line, "kn");
+}

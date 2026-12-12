@@ -11,19 +11,26 @@ import {
   TrainFront,
 } from "lucide-react";
 import { API_BASE, passengerApi, WS_URL } from "./api.js";
+import {
+  formatLineLabel,
+  formatLineSummary,
+  formatStopName,
+  LANG_STORAGE_KEY,
+  TRANSLATIONS,
+} from "./i18n.js";
 
 const STORAGE_KEY = "tp_passenger_request_id";
 
 const PRIORITY_TIERS = [
-  { id: "SENIOR", label: "Senior / Differently-Abled", tag: "High Priority" },
-  { id: "STUDENT", label: "Student Pass", tag: "Priority" },
-  { id: "GENERAL", label: "General Rider", tag: null },
+  { id: "SENIOR", labelKey: "tierSenior", tagKey: "tagHighPriority" },
+  { id: "STUDENT", labelKey: "tierStudent", tagKey: "tagPriority" },
+  { id: "GENERAL", labelKey: "tierGeneral", tagKey: null },
 ];
 
-const PRIORITY_TEXT = {
-  SENIOR: "High Priority",
-  STUDENT: "Student Priority",
-  GENERAL: "Standard Queue",
+const PRIORITY_TEXT_KEYS = {
+  SENIOR: "prioHigh",
+  STUDENT: "prioStudent",
+  GENERAL: "prioStandard",
 };
 
 function formatStopwatch(totalSeconds) {
@@ -36,7 +43,7 @@ function lineClassFor(lineName) {
   return String(lineName || "").toLowerCase().includes("purple") ? "purple" : "green";
 }
 
-function MetroStationTrail({ metro }) {
+function MetroStationTrail({ metro, lang, t }) {
   const stations = metro?.stations || [];
   if (!stations.length) return null;
   const interchangeIdx = metro.needs_interchange
@@ -67,12 +74,14 @@ function MetroStationTrail({ metro }) {
               }}
             />
             <span className="metro-trail-name">
-              {st}
-              {isBoard && <span className="metro-step-tag">Board</span>}
+              {formatStopName(st, lang)}
+              {isBoard && <span className="metro-step-tag">{t("tagBoard")}</span>}
               {isInterchange && (
-                <span className="metro-step-tag interchange">Switch to {metro.exit_line}</span>
+                <span className="metro-step-tag interchange">
+                  {t("tagSwitchTo")} {formatLineLabel(metro.exit_line, lang)}
+                </span>
               )}
-              {isExit && <span className="metro-step-tag exit">Get Off</span>}
+              {isExit && <span className="metro-step-tag exit">{t("tagGetOff")}</span>}
             </span>
           </div>
         );
@@ -82,6 +91,31 @@ function MetroStationTrail({ metro }) {
 }
 
 export default function App() {
+  const [lang, setLang] = useState(() => {
+    try {
+      return window.localStorage.getItem(LANG_STORAGE_KEY) === "kn" ? "kn" : "en";
+    } catch {
+      return "en";
+    }
+  });
+  const t = useCallback(
+    (key) => (TRANSLATIONS[lang] && TRANSLATIONS[lang][key]) || TRANSLATIONS.en[key] || key,
+    [lang]
+  );
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(LANG_STORAGE_KEY, lang);
+    } catch {
+      // ignore
+    }
+    if (typeof document !== "undefined") {
+      document.documentElement.lang = lang;
+    }
+  }, [lang]);
+
+  const toggleLang = () => setLang((prev) => (prev === "en" ? "kn" : "en"));
+
   const [stops, setStops] = useState([]);
   const [originStopId, setOriginStopId] = useState("STP_BSG");
   const [destStopId, setDestStopId] = useState("STP_IND");
@@ -344,9 +378,9 @@ export default function App() {
     if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(routeCopy).catch(() => {});
     }
-    setMetroToast(
-      `Copied '${metroPageData.board_station} → ${metroPageData.exit_station}' • Opening Namma Metro...`
-    );
+    const bName = formatStopName(metroPageData.board_station, lang);
+    const eName = formatStopName(metroPageData.exit_station, lang);
+    setMetroToast(`${t("copiedPrefix")} '${bName} → ${eName}' • ${t("openingMetroSuffix")}`);
 
     const playStoreUrl = "https://play.google.com/store/apps/details?id=com.aum.nammametro";
     const androidIntentUrl =
@@ -386,10 +420,11 @@ export default function App() {
           const alt = stops.find((s) => s.stop_id !== matched.stop_id);
           if (alt) setDestStopId(alt.stop_id);
         }
+        const stopDisplay = formatStopName(matched.name, lang);
         setNotice(
           res.fallback_used
-            ? `Location set to ${matched.name}`
-            : `Nearest stop: ${matched.name} (${res.distance_km} km away)`
+            ? `${t("locationSetTo")} ${stopDisplay}`
+            : `${t("nearestStopPrefix")} ${stopDisplay} (${res.distance_km} ${t("kmAway")})`
         );
       } catch (err) {
         setError(err.message);
@@ -474,11 +509,11 @@ export default function App() {
               }
             : null
         );
-        setNotice("You're still in the queue for the next bus.");
+        setNotice(t("stillInQueue"));
       }
       await fetchLiveState();
     } catch (err) {
-      setError(err.message || "Could not update boarding status.");
+      setError(err.message || t("updateBoardingFailed"));
       await fetchLiveState();
     } finally {
       setLoading(false);
@@ -495,7 +530,7 @@ export default function App() {
       // ignore if already reset
     } finally {
       clearSavedRequest();
-      setNotice("Request cancelled.");
+      setNotice(t("requestCancelled"));
       await fetchLiveState();
       setLoading(false);
     }
@@ -513,6 +548,18 @@ export default function App() {
       activeStatus.status === "WAITING" ||
       activeStatus.status === "DISPATCHED");
 
+  const langToggleBtn = (
+    <button
+      type="button"
+      className="lang-toggle-btn"
+      onClick={toggleLang}
+      aria-label="Switch language"
+    >
+      <span aria-hidden="true">🌐</span>
+      <span>{lang === "en" ? "ಕನ್ನಡ" : "EN"}</span>
+    </button>
+  );
+
   return (
     <div className={`mobile-frame ${showBottomMetroButton ? "has-bottom-metro" : ""}`}>
       {activeView === "metro" && metroPageData ? (
@@ -524,17 +571,21 @@ export default function App() {
               onClick={() => setActiveView("bus")}
             >
               <ArrowLeft size={16} />
-              Back
+              {t("back")}
             </button>
-            <span className="metro-brand-pill">
-              <TrainFront size={14} />
-              Namma Metro
-            </span>
+            <div className="header-actions">
+              <span className="metro-brand-pill">
+                <TrainFront size={14} />
+                {t("nammaMetro")}
+              </span>
+              {langToggleBtn}
+            </div>
           </div>
 
           <div className="metro-summary-card">
             <div className="metro-summary-route">
-              {metroPageData.board_station} → {metroPageData.exit_station}
+              {formatStopName(metroPageData.board_station, lang)} →{" "}
+              {formatStopName(metroPageData.exit_station, lang)}
             </div>
             <div className="metro-summary-meta">
               <span
@@ -544,10 +595,10 @@ export default function App() {
                     : lineClassFor(metroPageData.board_line)
                 }`}
               >
-                {metroPageData.line_summary || metroPageData.board_line}
+                {formatLineSummary(metroPageData, lang)}
               </span>
               <span className="metro-summary-fare">
-                ~{metroPageData.eta_mins} mins • ₹{metroPageData.fare}
+                ~{metroPageData.eta_mins} {t("minsWord")} • ₹{metroPageData.fare}
               </span>
             </div>
           </div>
@@ -560,11 +611,12 @@ export default function App() {
               aria-expanded={stationsOpen}
             >
               <span>
-                Station-by-Station Route ({(metroPageData.stations || []).length} stops)
+                {t("stationByStationRoute")} ({(metroPageData.stations || []).length}{" "}
+                {t("stopsWord")})
               </span>
               {stationsOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
             </button>
-            {stationsOpen && <MetroStationTrail metro={metroPageData} />}
+            {stationsOpen && <MetroStationTrail metro={metroPageData} lang={lang} t={t} />}
           </div>
 
           {metroToast && <div className="metro-toast-pill">{metroToast}</div>}
@@ -576,7 +628,7 @@ export default function App() {
             disabled={loading}
           >
             <ExternalLink size={16} />
-            Open Namma Metro App ↗
+            {t("openMetroApp")}
           </button>
         </div>
       ) : (
@@ -584,12 +636,15 @@ export default function App() {
           <header className="header-bar">
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <Bus size={21} color="#2563eb" />
-              <h1 className="brand-title">BMTC Bus Request</h1>
+              <h1 className="brand-title">{t("brandTitle")}</h1>
             </div>
-            <span className="live-badge">
-              <span className={`live-dot ${wsLive ? "" : "offline"}`} />
-              {wsLive ? "Live" : "Syncing"}
-            </span>
+            <div className="header-actions">
+              <span className="live-badge">
+                <span className={`live-dot ${wsLive ? "" : "offline"}`} />
+                {wsLive ? t("live") : t("syncing")}
+              </span>
+              {langToggleBtn}
+            </div>
           </header>
 
           {error && <div className="error-pill">{error}</div>}
@@ -598,7 +653,7 @@ export default function App() {
           {boardedMsg ? (
         <div className="card" style={{ textAlign: "center", padding: "28px 20px" }}>
           <TicketCheck size={44} color="#059669" style={{ margin: "0 auto" }} />
-          <div style={{ fontSize: "1.18rem", fontWeight: 700 }}>You're On Board</div>
+          <div style={{ fontSize: "1.18rem", fontWeight: 700 }}>{t("youAreOnBoard")}</div>
           <div style={{ fontSize: "0.92rem", color: "#475569" }}>{boardedMsg}</div>
           <button
             type="button"
@@ -608,7 +663,7 @@ export default function App() {
               setNotice(null);
             }}
           >
-            Request Another Bus
+            {t("requestAnotherBus")}
           </button>
         </div>
       ) : activeStatus ? (
@@ -616,11 +671,20 @@ export default function App() {
           const busLabel =
             activeStatus.assigned_bus_number ||
             activeStatus.incoming_bus?.reg_no ||
-            "BMTC Bus";
+            "BMTC";
           const liveEta =
             activeStatus.eta_minutes ??
             activeStatus.incoming_bus?.eta_minutes ??
             3;
+          const origDisplay = formatStopName(
+            activeStatus.origin_name || activeStatus.origin_stop_id,
+            lang
+          );
+          const destDisplay = formatStopName(
+            activeStatus.dest_name || activeStatus.dest_stop_id,
+            lang
+          );
+          const prioLabel = t(PRIORITY_TEXT_KEYS[activeStatus.priority_type] || "prioStandard");
           const isArrived =
             activeStatus.status === "ARRIVED" ||
             (activeStatus.status === "DISPATCHED" && Boolean(activeStatus.bus_at_pickup));
@@ -629,12 +693,12 @@ export default function App() {
             return (
               <div className="onboard-card">
                 <TicketCheck size={44} color="#059669" style={{ margin: "0 auto" }} />
-                <span className="status-badge-green">ON BOARD</span>
+                <span className="status-badge-green">{t("onBoardBadge")}</span>
                 <div style={{ fontSize: "1.18rem", fontWeight: 700, color: "#0f172a" }}>
-                  Onboard Bus {busLabel} → Heading to {activeStatus.dest_name}
+                  {t("onboardBus")} ({busLabel}) → {destDisplay}
                 </div>
                 <div style={{ fontSize: "0.9rem", color: "#475569" }}>
-                  Picked up from {activeStatus.origin_name}. Have a safe trip!
+                  {t("pickedUpFrom")} {origDisplay}. {t("haveSafeTrip")}
                 </div>
                 <button
                   type="button"
@@ -645,7 +709,7 @@ export default function App() {
                     setNotice(null);
                   }}
                 >
-                  Finish Ride / New Request
+                  {t("finishRide")}
                 </button>
               </div>
             );
@@ -655,15 +719,15 @@ export default function App() {
             return (
               <>
                 <div className="arrived-card">
-                  <span className="status-badge-green">BUS ARRIVED</span>
+                  <span className="status-badge-green">{t("busArrivedBadge")}</span>
                   <div style={{ fontSize: "1.18rem", fontWeight: 700, color: "#0f172a" }}>
-                    Bus {busLabel} has arrived at {activeStatus.origin_name}!
+                    {t("busWord")} {busLabel} — {origDisplay} {t("hasArrivedAt")}!
                   </div>
                   <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "#334155" }}>
-                    Did you board this bus?
+                    {t("didYouBoard")}
                   </div>
                   <div className="timer-stop-label">
-                    Destination: {activeStatus.dest_name}
+                    {t("destinationLabel")}: {destDisplay}
                   </div>
                 </div>
 
@@ -675,7 +739,7 @@ export default function App() {
                     disabled={loading}
                   >
                     <TicketCheck size={18} />
-                    Yes, I Boarded
+                    {t("yesBoarded")}
                   </button>
                   <button
                     type="button"
@@ -683,7 +747,7 @@ export default function App() {
                     onClick={() => handleConfirmBoarding(false)}
                     disabled={loading}
                   >
-                    No, Still Waiting
+                    {t("noStillWaiting")}
                   </button>
                 </div>
               </>
@@ -695,23 +759,22 @@ export default function App() {
               <>
                 <div className="dispatched-card">
                   <div className="dispatched-top">
-                    <span className="status-badge-green">BUS DISPATCHED</span>
+                    <span className="status-badge-green">{t("busDispatchedBadge")}</span>
                     <span className="dispatched-timer">
                       {formatStopwatch(activeStatus.wait_seconds)}
                     </span>
                   </div>
                   <div style={{ fontSize: "1.22rem", fontWeight: 800, color: "#0f172a" }}>
-                    Bus {busLabel} Dispatched!
+                    {t("busWord")} {busLabel} {t("busDispatchedTitle")}
                   </div>
                   <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "#047857" }}>
-                    Heading to {activeStatus.origin_name} • Live ETA: ~{liveEta} min
+                    {t("headingTo")} {origDisplay} • {t("liveEta")}: ~{liveEta} {t("minShort")}
                   </div>
                   <div className="timer-stop-label" style={{ marginTop: 4 }}>
-                    {activeStatus.origin_name} → {activeStatus.dest_name}
+                    {origDisplay} → {destDisplay}
                   </div>
                   <div className="status-line" style={{ marginTop: 4 }}>
-                    #{activeStatus.queue_position || 1} in Line •{" "}
-                    {PRIORITY_TEXT[activeStatus.priority_type] || "Standard Queue"}
+                    #{activeStatus.queue_position || 1} {t("inLine")} • {prioLabel}
                   </div>
                 </div>
 
@@ -721,7 +784,7 @@ export default function App() {
                   onClick={handleCancelRequest}
                   disabled={loading}
                 >
-                  Cancel Request
+                  {t("cancelRequest")}
                 </button>
               </>
             );
@@ -731,30 +794,29 @@ export default function App() {
             <>
               <div className="timer-card">
                 <div className="timer-stop-label">
-                  Waiting at {activeStatus.origin_name} → {activeStatus.dest_name}
+                  {t("waitingAt")} {origDisplay} → {destDisplay}
                 </div>
                 <div className="timer-digits">{formatStopwatch(activeStatus.wait_seconds)}</div>
                 <div style={{ fontSize: "0.88rem", fontWeight: 600, color: "#475569" }}>
-                  Searching for best bus...
+                  {t("searchingBus")}
                 </div>
                 <div className="status-line">
-                  #{activeStatus.queue_position || 1} in Line •{" "}
-                  {PRIORITY_TEXT[activeStatus.priority_type] || "Standard Queue"}
+                  #{activeStatus.queue_position || 1} {t("inLine")} • {prioLabel}
                 </div>
               </div>
 
               {activeStatus.incoming_bus && (
                 <div className="bus-eta-card">
                   <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "#64748b" }}>
-                    NEAREST SCHEDULED BUS
+                    {t("nearestScheduledBus")}
                   </div>
                   <div style={{ fontSize: "1rem", fontWeight: 700, color: "#0f172a" }}>
-                    Bus {activeStatus.incoming_bus.reg_no} arriving in ~
-                    {activeStatus.incoming_bus.eta_minutes} min (
-                    {activeStatus.incoming_bus.available_seats} seats free)
+                    {t("busWord")} {activeStatus.incoming_bus.reg_no} {t("arrivingIn")} ~
+                    {activeStatus.incoming_bus.eta_minutes} {t("minShort")} (
+                    {activeStatus.incoming_bus.available_seats} {t("seatsFree")})
                   </div>
                   <div style={{ fontSize: "0.82rem", color: "#64748b" }}>
-                    Route {activeStatus.incoming_bus.route_code}
+                    {t("routeWord")} {activeStatus.incoming_bus.route_code}
                   </div>
                 </div>
               )}
@@ -765,7 +827,7 @@ export default function App() {
                 onClick={handleCancelRequest}
                 disabled={loading}
               >
-                Cancel Request
+                {t("cancelRequest")}
               </button>
             </>
           );
@@ -773,15 +835,16 @@ export default function App() {
       ) : (
         <form className="card" onSubmit={handleRequestBus}>
           <div>
-            <label className="field-label">From</label>
+            <label className="field-label">{t("fromLabel")}</label>
             <select
               className="select-input"
               value={originStopId}
               onChange={(e) => handleOriginChange(e.target.value)}
+              aria-label={t("selectPickupStop")}
             >
               {stops.map((s) => (
                 <option key={s.stop_id} value={s.stop_id}>
-                  {s.name} ({s.waiting_count} waiting)
+                  {formatStopName(s.name, lang)} ({s.waiting_count} {t("waitingCountWord")})
                 </option>
               ))}
             </select>
@@ -792,27 +855,28 @@ export default function App() {
               disabled={locating}
             >
               <LocateFixed size={15} />
-              {locating ? "Finding nearest stop..." : "Use My Current Location"}
+              {locating ? t("findingStop") : t("useLocation")}
             </button>
           </div>
 
           <div>
-            <label className="field-label">To</label>
+            <label className="field-label">{t("toLabel")}</label>
             <select
               className="select-input"
               value={destStopId}
               onChange={(e) => setDestStopId(e.target.value)}
+              aria-label={t("selectDestination")}
             >
               {destOptions.map((s) => (
                 <option key={s.stop_id} value={s.stop_id}>
-                  {s.name}
+                  {formatStopName(s.name, lang)}
                 </option>
               ))}
             </select>
           </div>
 
           <div>
-            <label className="field-label">Who is Travelling?</label>
+            <label className="field-label">{t("whoTravelling")}</label>
             <div className="tier-list">
               {PRIORITY_TIERS.map((tier) => (
                 <button
@@ -821,8 +885,8 @@ export default function App() {
                   className={`tier-card ${priorityType === tier.id ? "selected" : ""}`}
                   onClick={() => setPriorityType(tier.id)}
                 >
-                  <span className="tier-name">{tier.label}</span>
-                  {tier.tag && <span className="tier-tag">{tier.tag}</span>}
+                  <span className="tier-name">{t(tier.labelKey)}</span>
+                  {tier.tagKey && <span className="tier-tag">{t(tier.tagKey)}</span>}
                 </button>
               ))}
             </div>
@@ -830,7 +894,7 @@ export default function App() {
 
           <button type="submit" className="cta-btn" disabled={loading || stops.length < 2}>
             <Navigation size={17} />
-            {loading ? "Requesting..." : "Request Bus"}
+            {loading ? t("requesting") : t("requestBus")}
           </button>
         </form>
       )}
@@ -847,12 +911,12 @@ export default function App() {
             <span className="bottom-metro-left">
               <TrainFront size={17} />
               <span>
-                Namma Metro Alternative • ~{bottomMetroOption.eta_mins}m • ₹
-                {bottomMetroOption.fare}
+                {t("metroAlternative")} • ~{bottomMetroOption.eta_mins}
+                {t("minShort")} • ₹{bottomMetroOption.fare}
               </span>
             </span>
             <span className="bottom-metro-tag">
-              {bottomMetroOption.crowded ? "Beat Crowd" : "Route & QR"}
+              {bottomMetroOption.crowded ? t("beatCrowd") : t("metroRouteTag")}
             </span>
           </button>
         </div>

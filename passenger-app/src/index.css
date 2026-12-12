@@ -75,6 +75,30 @@ button {
   border-radius: 999px;
 }
 
+.header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lang-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 5px 9px;
+  border-radius: 999px;
+  line-height: 1.1;
+}
+
+.lang-toggle-btn:hover {
+  background: var(--subtle);
+}
+
 .live-dot {
   width: 8px;
   height: 8px;
