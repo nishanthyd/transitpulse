@@ -10,7 +10,7 @@ import {
   TicketCheck,
   TrainFront,
 } from "lucide-react";
-import { passengerApi, WS_URL } from "./api.js";
+import { API_BASE, passengerApi, WS_URL } from "./api.js";
 
 const STORAGE_KEY = "tp_passenger_request_id";
 
@@ -327,45 +327,38 @@ export default function App() {
     setActiveView("metro");
   };
 
-  const handleOpenOfficialMetroApp = async () => {
+  const handleOpenOfficialMetroApp = () => {
     if (!metroPageData) return;
-    setLoading(true);
-    try {
-      if (activeStatus?.request_id) {
-        try {
-          await passengerApi.cancelRequest(activeStatus.request_id);
-        } catch {
-          // ignore if already reset
-        }
-        clearSavedRequest();
-        await fetchLiveState();
-      }
 
-      const routeCopy = `${metroPageData.board_station} to ${metroPageData.exit_station}`;
-      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-        try {
-          await navigator.clipboard.writeText(routeCopy);
-        } catch {
-          // ignore clipboard permission blocks
-        }
-      }
-      setMetroToast(
-        `Copied '${metroPageData.board_station} → ${metroPageData.exit_station}' • Opening Namma Metro...`
-      );
+    if (activeStatus?.request_id) {
+      const reqId = activeStatus.request_id;
+      fetch(`${API_BASE}/api/passenger/request/${reqId}/cancel`, {
+        method: "POST",
+        keepalive: true,
+      }).catch(() => {});
+      clearSavedRequest();
+      fetchLiveState();
+    }
 
-      const isAndroid = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
-      if (isAndroid) {
-        window.location.href =
-          "intent://#Intent;package=com.aum.nammametro;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dcom.aum.nammametro;end";
-      } else {
-        window.open(
-          "https://play.google.com/store/apps/details?id=com.aum.nammametro",
-          "_blank",
-          "noopener,noreferrer"
-        );
-      }
-    } finally {
-      setLoading(false);
+    const routeCopy = `${metroPageData.board_station} to ${metroPageData.exit_station}`;
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(routeCopy).catch(() => {});
+    }
+    setMetroToast(
+      `Copied '${metroPageData.board_station} → ${metroPageData.exit_station}' • Opening Namma Metro...`
+    );
+
+    const playStoreUrl = "https://play.google.com/store/apps/details?id=com.aum.nammametro";
+    const androidIntentUrl =
+      "intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.aum.nammametro;S.browser_fallback_url=" +
+      encodeURIComponent(playStoreUrl) +
+      ";end";
+
+    const isAndroid = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+    if (isAndroid) {
+      window.location.href = androidIntentUrl;
+    } else {
+      window.open(playStoreUrl, "_blank", "noopener,noreferrer");
     }
   };
 
