@@ -1,21 +1,21 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   BarChart2,
+  Bus,
   Map,
   Menu,
   Moon,
   RotateCcw,
-  Sliders,
   Sun,
 } from "lucide-react";
 import { adminApi, WS_URL } from "./api.js";
 import CrowdPressureGraph from "./components/CrowdPressureGraph.jsx";
-import ParallelRealitySim from "./components/ParallelRealitySim.jsx";
+import FleetStatusView from "./components/FleetStatusView.jsx";
 import TicketsAndTrends from "./components/TicketsAndTrends.jsx";
 
 const TABS = [
   { id: "map", label: "Live Map & Bus Moves", icon: Map },
-  { id: "whatif", label: 'Test "What-If" Options', icon: Sliders },
+  { id: "fleet", label: "Fleet Status & ML Decisions", icon: Bus },
   { id: "trends", label: "Tickets & Crowd Trends", icon: BarChart2 },
 ];
 
@@ -64,7 +64,6 @@ export default function App() {
       reconciliation_alerts: Array.isArray(ov.reconciliation_alerts)
         ? [...ov.reconciliation_alerts]
         : [],
-      whatif_simulations: Array.isArray(ov.whatif_simulations) ? [...ov.whatif_simulations] : [],
     });
   }, []);
 
@@ -174,35 +173,6 @@ export default function App() {
       showToast(err.message || "Failed to update recommendation");
     } finally {
       setSubmittingId(null);
-    }
-  };
-
-  const handleRunWhatIf = async (stopId) => {
-    setLoading(true);
-    try {
-      const res = await adminApi.simulateWhatIf(stopId);
-      applyFreshOverview(res.overview);
-      await fetchLiveState();
-      const stopName = overview?.stops?.find((s) => s.stop_id === stopId)?.name || "stop";
-      showToast(`Compared 4 options for ${stopName}.`);
-    } catch (err) {
-      showToast(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleApplyWhatIf = async (simId) => {
-    setLoading(true);
-    try {
-      const res = await adminApi.applyWhatIf(simId);
-      applyFreshOverview(res.overview);
-      await fetchLiveState();
-      showToast("Best plan applied to live fleet.");
-    } catch (err) {
-      showToast(err.message);
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -344,13 +314,12 @@ export default function App() {
             />
           )}
 
-          {activeTab === "whatif" && (
-            <ParallelRealitySim
+          {activeTab === "fleet" && (
+            <FleetStatusView
+              buses={overview.buses}
               stops={overview.stops}
-              simulations={overview.whatif_simulations}
-              onRunWhatIf={handleRunWhatIf}
-              onApplyWhatIf={handleApplyWhatIf}
-              loading={loading}
+              routes={overview.routes}
+              recommendations={overview.recommendations}
             />
           )}
 

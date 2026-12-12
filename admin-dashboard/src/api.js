@@ -37,13 +37,6 @@ export const adminApi = {
       method: "POST",
       body: JSON.stringify({ decision }),
     }),
-  simulateWhatIf: (targetStopId) =>
-    request("/api/simulate-whatif", {
-      method: "POST",
-      body: JSON.stringify({ target_stop_id: targetStopId }),
-    }),
-  applyWhatIf: (simId) =>
-    request(`/api/simulate-whatif/apply/${simId}`, { method: "POST" }),
   resolveAlert: (alertId) =>
     request(`/api/alerts/${alertId}/resolve`, { method: "POST" }),
   resetState: () =>
