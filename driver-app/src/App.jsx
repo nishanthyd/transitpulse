@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, BellRing, Bus, Check, Flag, Users } from "lucide-react";
 import { API_BASE, WS_URL } from "./api.js";
+import { FALLBACK_BUSES, FALLBACK_STOPS } from "./fallbackState.js";
 
 const MAP_W = 880;
 const MAP_H = 500;
@@ -24,6 +25,7 @@ export default function App() {
   const [selectedRegNo, setSelectedRegNo] = useState(null);
   const [autoSwitch, setAutoSwitch] = useState(true);
   const [wsLive, setWsLive] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
   const [dismissedSig, setDismissedSig] = useState(null);
   const [dismissedCompletedAt, setDismissedCompletedAt] = useState(null);
 
@@ -38,8 +40,11 @@ export default function App() {
     autoSwitchRef.current = autoSwitch;
   }, [autoSwitch]);
 
-  const applySnapshot = useCallback((data) => {
+  const applySnapshot = useCallback((data, isFallback = false) => {
     if (!data) return;
+    if (!isFallback) {
+      setReconnecting(false);
+    }
     const rawBuses = data.buses || data.admin_overview?.buses || [];
     const rawStops = data.stops || data.admin_overview?.stops || [];
 
@@ -112,13 +117,20 @@ export default function App() {
   }, []);
 
   const fetchLiveState = useCallback(async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3000);
     try {
-      const res = await fetch(`${API_BASE}/api/live-state`);
-      if (!res.ok) return;
+      const res = await fetch(`${API_BASE}/api/live-state`, { signal: controller.signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      applySnapshot(data);
+      applySnapshot(data, false);
     } catch {
-      // ignore transient network errors
+      setReconnecting(true);
+      if (!initializedRef.current) {
+        applySnapshot({ buses: FALLBACK_BUSES, stops: FALLBACK_STOPS }, true);
+      }
+    } finally {
+      clearTimeout(timer);
     }
   }, [applySnapshot]);
 
@@ -318,6 +330,10 @@ export default function App() {
             aria-label={wsLive ? "Live" : "Syncing"}
           />
         </div>
+
+        {reconnecting && !wsLive && (
+          <div className="reconnecting-pill">Reconnecting to live server...</div>
+        )}
 
         <div className="route-subtitle-row">
           <span>{displayRouteName}</span>

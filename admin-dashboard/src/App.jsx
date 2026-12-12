@@ -9,6 +9,7 @@ import {
   Sun,
 } from "lucide-react";
 import { adminApi, WS_URL } from "./api.js";
+import { createFallbackOverview } from "./fallbackState.js";
 import CrowdPressureGraph from "./components/CrowdPressureGraph.jsx";
 import FleetStatusView from "./components/FleetStatusView.jsx";
 import TicketsAndTrends from "./components/TicketsAndTrends.jsx";
@@ -24,6 +25,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState("map");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [wsLive, setWsLive] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
   const [loading, setLoading] = useState(false);
   const [submittingId, setSubmittingId] = useState(null);
   const [toast, setToast] = useState(null);
@@ -55,6 +57,7 @@ export default function App() {
 
   const applyFreshOverview = useCallback((ov) => {
     if (!ov) return;
+    setReconnecting(false);
     setOverview({
       ...ov,
       stops: Array.isArray(ov.stops) ? [...ov.stops] : [],
@@ -81,15 +84,28 @@ export default function App() {
         });
       }
     } catch {
-      // ignore transient network error
+      setReconnecting(true);
     }
   }, [applyFreshOverview]);
 
   useEffect(() => {
     adminApi
-      .getOverview()
-      .then(applyFreshOverview)
-      .catch((err) => showToast(err.message));
+      .getLiveState()
+      .then((payload) => {
+        if (payload?.admin_overview) {
+          applyFreshOverview({
+            ...payload.admin_overview,
+            passenger_requests:
+              payload.passenger_requests || payload.admin_overview.passenger_requests || [],
+          });
+        } else {
+          return adminApi.getOverview().then(applyFreshOverview);
+        }
+      })
+      .catch(() => {
+        setReconnecting(true);
+        setOverview((prev) => prev || createFallbackOverview());
+      });
 
     let disposed = false;
     let ws = null;
@@ -280,6 +296,9 @@ export default function App() {
             title={wsLive ? "Live" : "Syncing"}
             aria-label={wsLive ? "Live" : "Syncing"}
           />
+          {reconnecting && !wsLive && (
+            <span className="reconnecting-pill">Reconnecting to live server...</span>
+          )}
         </div>
 
         <div className="topbar-metrics">

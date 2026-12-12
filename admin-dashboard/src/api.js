@@ -7,38 +7,48 @@ const WS_BASE = API_BASE.replace(/^http/, "ws");
 export const WS_URL = `${WS_BASE}/ws/live`;
 
 async function request(path, options = {}) {
-  const res = await fetch(`${API_BASE}${path}`, {
-    headers: {
-      "Content-Type": "application/json",
-      ...(options.headers || {}),
-    },
-    ...options,
-  });
-  if (!res.ok) {
-    let msg = `Request failed (${res.status})`;
-    try {
-      const err = await res.json();
-      if (err?.detail) msg = err.detail;
-    } catch {
-      // ignore
+  const { timeoutMs = 3000, ...fetchOptions } = options;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const res = await fetch(`${API_BASE}${path}`, {
+      ...fetchOptions,
+      signal: controller.signal,
+      headers: {
+        "Content-Type": "application/json",
+        ...(fetchOptions.headers || {}),
+      },
+    });
+    if (!res.ok) {
+      let msg = `Request failed (${res.status})`;
+      try {
+        const err = await res.json();
+        if (err?.detail) msg = err.detail;
+      } catch {
+        // ignore
+      }
+      throw new Error(msg);
     }
-    throw new Error(msg);
+    return res.json();
+  } finally {
+    clearTimeout(timer);
   }
-  return res.json();
 }
 
 export const adminApi = {
-  getOverview: () => request("/api/admin/overview"),
-  getLiveState: () => request("/api/live-state"),
+  getOverview: () => request("/api/admin/overview", { timeoutMs: 3000 }),
+  getLiveState: () => request("/api/live-state", { timeoutMs: 3000 }),
   decideRecommendation: (recId, decision) =>
     request(`/api/recommendations/${recId}/decide`, {
       method: "POST",
+      timeoutMs: 8000,
       body: JSON.stringify({ decision }),
     }),
   resolveAlert: (alertId) =>
-    request(`/api/alerts/${alertId}/resolve`, { method: "POST" }),
+    request(`/api/alerts/${alertId}/resolve`, { method: "POST", timeoutMs: 8000 }),
   clearAllAlerts: () =>
-    request("/api/admin/alerts/clear-all", { method: "POST" }),
+    request("/api/admin/alerts/clear-all", { method: "POST", timeoutMs: 8000 }),
   resetState: () =>
-    request("/api/demo/reset", { method: "POST" }),
+    request("/api/demo/reset", { method: "POST", timeoutMs: 8000 }),
 };
