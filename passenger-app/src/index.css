@@ -8,11 +8,56 @@
   --text: #0f172a;
   --muted: #64748b;
   --blue: #2563eb;
+  --blue-tint: #eff6ff;
+  --blue-border: #bfdbfe;
   --emerald: #059669;
   --emerald-bg: #ecfdf5;
+  --emerald-tint: linear-gradient(180deg, #ecfdf5 0%, #ffffff 55%);
+  --emerald-border: #a7f3d0;
+  --emerald-badge-bg: #d1fae5;
+  --emerald-badge-text: #065f46;
   --amber: #d97706;
   --rose: #e11d48;
+  --rose-tint: #fff1f2;
+  --metro-green-bg: rgba(16, 185, 129, 0.12);
+  --metro-green-text: #047857;
+  --metro-green-border: rgba(16, 185, 129, 0.28);
+  --metro-purple-bg: rgba(147, 51, 234, 0.12);
+  --metro-purple-text: #7e22ce;
+  --metro-purple-border: rgba(147, 51, 234, 0.28);
+  --metro-exit-bg: rgba(14, 165, 233, 0.12);
+  --metro-exit-text: #0369a1;
   --shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 8px 24px rgba(15, 23, 42, 0.05);
+}
+
+[data-theme="dark"] {
+  --bg: #090d16;
+  --surface: #111827;
+  --subtle: #1e293b;
+  --border: #273244;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --blue: #3b82f6;
+  --blue-tint: rgba(59, 130, 246, 0.16);
+  --blue-border: rgba(59, 130, 246, 0.34);
+  --emerald: #10b981;
+  --emerald-bg: rgba(16, 185, 129, 0.14);
+  --emerald-tint: linear-gradient(180deg, rgba(16, 185, 129, 0.14) 0%, #111827 65%);
+  --emerald-border: rgba(16, 185, 129, 0.3);
+  --emerald-badge-bg: rgba(16, 185, 129, 0.2);
+  --emerald-badge-text: #6ee7b7;
+  --amber: #f59e0b;
+  --rose: #fb7185;
+  --rose-tint: rgba(225, 29, 72, 0.16);
+  --metro-green-bg: rgba(16, 185, 129, 0.2);
+  --metro-green-text: #6ee7b7;
+  --metro-green-border: rgba(16, 185, 129, 0.3);
+  --metro-purple-bg: rgba(147, 51, 234, 0.2);
+  --metro-purple-text: #d8b4fe;
+  --metro-purple-border: rgba(147, 51, 234, 0.3);
+  --metro-exit-bg: rgba(56, 189, 248, 0.16);
+  --metro-exit-text: #7dd3fc;
+  --shadow: 0 2px 6px rgba(0, 0, 0, 0.35), 0 10px 26px rgba(0, 0, 0, 0.3);
 }
 
 * {
@@ -163,8 +208,8 @@ button {
   gap: 7px;
   padding: 10px 14px;
   border-radius: 11px;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
+  background: var(--blue-tint);
+  border: 1px solid var(--blue-border);
   color: var(--blue);
   font-size: 0.86rem;
   font-weight: 600;
@@ -215,26 +260,29 @@ button {
 }
 
 .occ-pill-grid {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 
 .occ-pill {
-  flex: 1 1 auto;
-  padding: 10px 12px;
-  border-radius: 999px;
+  width: 100%;
+  padding: 10px 6px;
+  border-radius: 11px;
   border: 1.5px solid var(--border);
   background: var(--subtle);
   color: var(--text);
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 600;
   text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   transition: all 0.14s ease;
 }
 
 .occ-pill.selected {
-  background: #eff6ff;
+  background: var(--blue-tint);
   border-color: var(--blue);
   color: var(--blue);
 }
@@ -308,7 +356,7 @@ button {
 .stop-swap-btn:hover {
   background: var(--surface);
   color: var(--blue);
-  border-color: #bfdbfe;
+  border-color: var(--blue-border);
 }
 
 .cta-btn {
@@ -363,7 +411,7 @@ button {
   font-size: 0.92rem;
   font-weight: 700;
   color: var(--blue);
-  background: #eff6ff;
+  background: var(--blue-tint);
   padding: 7px 14px;
   border-radius: 999px;
 }
@@ -410,7 +458,7 @@ button {
 }
 
 .notice-pill {
-  background: #eff6ff;
+  background: var(--blue-tint);
   color: var(--blue);
   border-radius: 12px;
   padding: 10px 13px;
@@ -419,7 +467,7 @@ button {
 }
 
 .error-pill {
-  background: #fff1f2;
+  background: var(--rose-tint);
   color: var(--rose);
   border-radius: 12px;
   padding: 10px 13px;
@@ -430,15 +478,14 @@ button {
 .dispatched-card,
 .arrived-card,
 .onboard-card {
-  background: var(--surface);
   border-radius: 18px;
   box-shadow: var(--shadow);
   padding: 22px 20px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  border: 1px solid #a7f3d0;
-  background: linear-gradient(180deg, #ecfdf5 0%, #ffffff 55%);
+  border: 1px solid var(--emerald-border);
+  background: var(--emerald-tint);
 }
 
 .arrived-card,
@@ -458,7 +505,7 @@ button {
   font-size: 0.92rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: #0f172a;
+  color: var(--text);
 }
 
 .status-badge-green {
@@ -467,8 +514,8 @@ button {
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.05em;
-  color: #065f46;
-  background: #d1fae5;
+  color: var(--emerald-badge-text);
+  background: var(--emerald-badge-bg);
   padding: 5px 11px;
   border-radius: 999px;
   width: fit-content;
@@ -560,25 +607,25 @@ button {
 }
 
 .metro-line-pill.green {
-  background: rgba(16, 185, 129, 0.2);
-  color: #6ee7b7;
-  border: 1px solid rgba(16, 185, 129, 0.3);
+  background: var(--metro-green-bg);
+  color: var(--metro-green-text);
+  border: 1px solid var(--metro-green-border);
 }
 
 .metro-line-pill.purple {
-  background: rgba(147, 51, 234, 0.2);
-  color: #d8b4fe;
-  border: 1px solid rgba(147, 51, 234, 0.3);
+  background: var(--metro-purple-bg);
+  color: var(--metro-purple-text);
+  border: 1px solid var(--metro-purple-border);
 }
 
 .metro-line-pill.interchange {
-  background: rgba(148, 163, 184, 0.16);
-  color: #e2e8f0;
-  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: var(--subtle);
+  color: var(--text);
+  border: 1px solid var(--border);
 }
 
 .metro-line-arrow {
-  color: #94a3b8;
+  color: var(--muted);
   font-weight: 700;
   font-size: 0.78rem;
 }
@@ -587,7 +634,7 @@ button {
   border: none;
   background: transparent;
   padding: 2px 0;
-  color: #94a3b8;
+  color: var(--muted);
   font-size: 0.78rem;
   font-weight: 700;
   text-decoration: underline;
@@ -597,7 +644,7 @@ button {
 .metro-trail {
   margin-top: 8px;
   padding-left: 8px;
-  border-left: 2px solid #27272a;
+  border-left: 2px solid var(--border);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -616,7 +663,7 @@ button {
   width: 9px;
   height: 9px;
   border-radius: 999px;
-  border: 2px solid #34d399;
+  border: 2px solid var(--emerald);
   flex-shrink: 0;
   margin-left: -13px;
 }
@@ -628,7 +675,7 @@ button {
 }
 
 .metro-trail-name {
-  color: #e2e8f0;
+  color: var(--text);
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -641,18 +688,18 @@ button {
   font-weight: 700;
   padding: 2px 7px;
   border-radius: 999px;
-  background: rgba(16, 185, 129, 0.2);
-  color: #6ee7b7;
+  background: var(--metro-green-bg);
+  color: var(--metro-green-text);
 }
 
 .metro-step-tag.interchange {
-  background: rgba(147, 51, 234, 0.2);
-  color: #d8b4fe;
+  background: var(--metro-purple-bg);
+  color: var(--metro-purple-text);
 }
 
 .metro-step-tag.exit {
-  background: rgba(56, 189, 248, 0.16);
-  color: #7dd3fc;
+  background: var(--metro-exit-bg);
+  color: var(--metro-exit-text);
 }
 
 .compare-metro-wrap {
@@ -710,22 +757,22 @@ button {
 .bottom-metro-btn {
   flex: 1;
   min-width: 0;
-  border: 1px solid #334155;
+  border: 1px solid var(--border);
   border-radius: 999px;
   padding: 10px 14px;
-  background: #0f172a;
-  color: #f8fafc;
+  background: var(--surface);
+  color: var(--text);
   font-size: 0.82rem;
   font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.16);
+  box-shadow: var(--shadow);
 }
 
 .bottom-metro-btn:hover {
-  background: #1e293b;
+  background: var(--subtle);
 }
 
 .bottom-metro-left {
@@ -795,7 +842,7 @@ button {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: #eff6ff;
+  background: var(--blue-tint);
   color: var(--blue);
   display: inline-flex;
   align-items: center;
@@ -838,12 +885,37 @@ button {
 }
 
 .profile-tier-pill {
-  background: #eff6ff;
+  background: var(--blue-tint);
   color: var(--blue);
   padding: 3px 10px;
   border-radius: 999px;
   font-size: 0.78rem;
   font-weight: 700;
+}
+
+.theme-segmented {
+  display: inline-flex;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.theme-seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 4px 11px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  transition: all 0.14s ease;
+}
+
+.theme-seg-btn.active {
+  background: var(--blue);
+  color: #ffffff;
 }
 
 .profile-modal-actions {
@@ -907,9 +979,9 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: #18181b;
-  color: #cbd5e1;
-  border: 1px solid #27272a;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
   font-size: 0.76rem;
   font-weight: 700;
   padding: 6px 12px;
@@ -917,11 +989,11 @@ button {
 }
 
 .metro-summary-card {
-  background: #0f172a;
-  border: 1px solid #1e293b;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 16px;
   padding: 18px;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+  box-shadow: var(--shadow);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -930,7 +1002,7 @@ button {
 .metro-summary-route {
   font-size: 1.12rem;
   font-weight: 800;
-  color: #f8fafc;
+  color: var(--text);
   letter-spacing: -0.01em;
 }
 
@@ -945,14 +1017,14 @@ button {
 .metro-summary-fare {
   font-size: 0.92rem;
   font-weight: 700;
-  color: #6ee7b7;
+  color: var(--emerald);
 }
 
 .metro-section-card {
-  background: #0f172a;
-  border: 1px solid #1e293b;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 16px;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+  box-shadow: var(--shadow);
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
@@ -964,7 +1036,7 @@ button {
   border: none;
   background: transparent;
   padding: 2px 0;
-  color: #e2e8f0;
+  color: var(--text);
   font-size: 0.85rem;
   font-weight: 700;
   display: flex;
@@ -974,9 +1046,9 @@ button {
 }
 
 .metro-toast-pill {
-  background: #18181b;
-  border: 1px solid #334155;
-  color: #6ee7b7;
+  background: var(--blue-tint);
+  border: 1px solid var(--blue-border);
+  color: var(--blue);
   border-radius: 12px;
   padding: 10px 13px;
   font-size: 0.82rem;
@@ -985,12 +1057,12 @@ button {
 
 .btn-metro-primary {
   width: 100%;
-  border: 1px solid #047857;
-  border-radius: 13px;
-  padding: 14px 16px;
-  background: #059669;
+  border: none;
+  border-radius: 14px;
+  padding: 15px 16px;
+  background: var(--blue);
   color: #ffffff;
-  font-size: 0.91rem;
+  font-size: 0.96rem;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -999,7 +1071,7 @@ button {
 }
 
 .btn-metro-primary:hover:not(:disabled) {
-  background: #047857;
+  filter: brightness(0.94);
 }
 
 .btn-metro-primary:disabled {

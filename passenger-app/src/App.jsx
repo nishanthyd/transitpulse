@@ -23,6 +23,7 @@ import {
 
 const STORAGE_KEY = "tp_passenger_request_id";
 const USER_STORAGE_KEY = "transitpulse_user";
+const THEME_STORAGE_KEY = "transitpulse_theme";
 
 const OCCUPATION_OPTIONS = [
   { id: "student", labelKey: "occStudent" },
@@ -96,7 +97,7 @@ function MetroStationTrail({ metro, lang, t }) {
               }`}
               style={{
                 borderColor: dotColor,
-                backgroundColor: isBoard || isExit || isInterchange ? dotColor : "#18181b",
+                backgroundColor: isBoard || isExit || isInterchange ? dotColor : "var(--surface)",
               }}
             />
             <span className="metro-trail-name">
@@ -141,6 +142,25 @@ export default function App() {
   }, [lang]);
 
   const toggleLang = () => setLang((prev) => (prev === "en" ? "kn" : "en"));
+
+  const [theme, setTheme] = useState(() => {
+    try {
+      return window.localStorage.getItem(THEME_STORAGE_KEY) === "dark" ? "dark" : "light";
+    } catch {
+      return "light";
+    }
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // ignore
+    }
+    if (typeof document !== "undefined") {
+      document.documentElement.setAttribute("data-theme", theme);
+    }
+  }, [theme]);
 
   const [user, setUser] = useState(() => loadSavedUser());
   const [editingProfile, setEditingProfile] = useState(false);
@@ -849,8 +869,8 @@ export default function App() {
           {boardedMsg ? (
         <div className="card" style={{ textAlign: "center", padding: "28px 20px" }}>
           <TicketCheck size={44} color="#059669" style={{ margin: "0 auto" }} />
-          <div style={{ fontSize: "1.18rem", fontWeight: 700 }}>{t("youAreOnBoard")}</div>
-          <div style={{ fontSize: "0.92rem", color: "#475569" }}>{boardedMsg}</div>
+          <div style={{ fontSize: "1.18rem", fontWeight: 700, color: "var(--text)" }}>{t("youAreOnBoard")}</div>
+          <div style={{ fontSize: "0.92rem", color: "var(--muted)" }}>{boardedMsg}</div>
           <button
             type="button"
             className="cta-btn"
@@ -890,10 +910,10 @@ export default function App() {
               <div className="onboard-card">
                 <TicketCheck size={44} color="#059669" style={{ margin: "0 auto" }} />
                 <span className="status-badge-green">{t("onBoardBadge")}</span>
-                <div style={{ fontSize: "1.18rem", fontWeight: 700, color: "#0f172a" }}>
+                <div style={{ fontSize: "1.18rem", fontWeight: 700, color: "var(--text)" }}>
                   {t("onboardBus")} ({busLabel}) → {destDisplay}
                 </div>
-                <div style={{ fontSize: "0.9rem", color: "#475569" }}>
+                <div style={{ fontSize: "0.9rem", color: "var(--muted)" }}>
                   {t("pickedUpFrom")} {origDisplay}. {t("haveSafeTrip")}
                 </div>
                 <button
@@ -916,10 +936,10 @@ export default function App() {
               <>
                 <div className="arrived-card">
                   <span className="status-badge-green">{t("busArrivedBadge")}</span>
-                  <div style={{ fontSize: "1.18rem", fontWeight: 700, color: "#0f172a" }}>
+                  <div style={{ fontSize: "1.18rem", fontWeight: 700, color: "var(--text)" }}>
                     {t("busWord")} {busLabel} — {origDisplay} {t("hasArrivedAt")}!
                   </div>
-                  <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "#334155" }}>
+                  <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "var(--muted)" }}>
                     {t("didYouBoard")}
                   </div>
                   <div className="timer-stop-label">
@@ -960,10 +980,10 @@ export default function App() {
                       {formatStopwatch(activeStatus.wait_seconds)}
                     </span>
                   </div>
-                  <div style={{ fontSize: "1.22rem", fontWeight: 800, color: "#0f172a" }}>
+                  <div style={{ fontSize: "1.22rem", fontWeight: 800, color: "var(--text)" }}>
                     {t("busWord")} {busLabel} {t("busDispatchedTitle")}
                   </div>
-                  <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "#047857" }}>
+                  <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "var(--emerald)" }}>
                     {t("headingTo")} {origDisplay} • {t("liveEta")}: ~{liveEta} {t("minShort")}
                   </div>
                   <div className="timer-stop-label" style={{ marginTop: 4 }}>
@@ -993,7 +1013,7 @@ export default function App() {
                   {t("waitingAt")} {origDisplay} → {destDisplay}
                 </div>
                 <div className="timer-digits">{formatStopwatch(activeStatus.wait_seconds)}</div>
-                <div style={{ fontSize: "0.88rem", fontWeight: 600, color: "#475569" }}>
+                <div style={{ fontSize: "0.88rem", fontWeight: 600, color: "var(--muted)" }}>
                   {t("searchingBus")}
                 </div>
                 <div className="status-line">
@@ -1003,15 +1023,15 @@ export default function App() {
 
               {activeStatus.incoming_bus && (
                 <div className="bus-eta-card">
-                  <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "#64748b" }}>
+                  <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--muted)" }}>
                     {t("nearestScheduledBus")}
                   </div>
-                  <div style={{ fontSize: "1rem", fontWeight: 700, color: "#0f172a" }}>
+                  <div style={{ fontSize: "1rem", fontWeight: 700, color: "var(--text)" }}>
                     {t("busWord")} {activeStatus.incoming_bus.reg_no} {t("arrivingIn")} ~
                     {activeStatus.incoming_bus.eta_minutes} {t("minShort")} (
                     {activeStatus.incoming_bus.available_seats} {t("seatsFree")})
                   </div>
-                  <div style={{ fontSize: "0.82rem", color: "#64748b" }}>
+                  <div style={{ fontSize: "0.82rem", color: "var(--muted)" }}>
                     {t("routeWord")} {activeStatus.incoming_bus.route_code}
                   </div>
                 </div>
@@ -1165,6 +1185,25 @@ export default function App() {
               <div className="profile-detail-row">
                 <span className="profile-detail-label">{t("priorityStatusLabel")}</span>
                 <span className="profile-tier-pill">{t(profileTierKey)}</span>
+              </div>
+              <div className="profile-detail-row">
+                <span className="profile-detail-label">{t("themeLabel")}</span>
+                <div className="theme-segmented" role="group" aria-label={t("themeLabel")}>
+                  <button
+                    type="button"
+                    className={`theme-seg-btn ${theme === "light" ? "active" : ""}`}
+                    onClick={() => setTheme("light")}
+                  >
+                    {t("themeLight")}
+                  </button>
+                  <button
+                    type="button"
+                    className={`theme-seg-btn ${theme === "dark" ? "active" : ""}`}
+                    onClick={() => setTheme("dark")}
+                  >
+                    {t("themeDark")}
+                  </button>
+                </div>
               </div>
             </div>
 
