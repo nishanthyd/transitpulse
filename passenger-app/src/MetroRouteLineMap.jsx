@@ -12,6 +12,7 @@ export default function MetroRouteLineMap({
   tapStep,
   pendingFrom,
   onStationTap,
+  embedded = false,
   lang = "en",
   t,
 }) {
@@ -29,7 +30,7 @@ export default function MetroRouteLineMap({
   }
 
   return (
-    <div className="metro-map-card">
+    <div className={embedded ? "metro-map-card embedded" : "metro-map-card"}>
       <div className="metro-line-tabs" role="tablist" aria-label={t("metroRouteMap")}>
         <button
           type="button"

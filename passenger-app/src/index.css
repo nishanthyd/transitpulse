@@ -964,6 +964,48 @@ button {
   font-weight: 600;
 }
 
+.metro-map-accordion {
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding: 6px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.metro-map-toggle-btn {
+  width: 100%;
+  border: 1px solid var(--border);
+  background: var(--subtle);
+  color: var(--text);
+  border-radius: 11px;
+  padding: 9px 12px;
+  font-size: 0.83rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.metro-map-toggle-btn:hover {
+  border-color: var(--blue-border);
+  background: var(--blue-tint);
+}
+
+.metro-map-toggle-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.metro-toggle-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .metro-map-card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -973,6 +1015,13 @@ button {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.metro-map-card.embedded {
+  border: none;
+  box-shadow: none;
+  padding: 4px 0 2px;
+  background: transparent;
 }
 
 .metro-line-tabs {

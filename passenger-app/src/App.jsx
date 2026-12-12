@@ -208,6 +208,7 @@ export default function App() {
   const [activeView, setActiveView] = useState("bus");
   const [metroPageData, setMetroPageData] = useState(null);
   const [stationsOpen, setStationsOpen] = useState(false);
+  const [lineMapOpen, setLineMapOpen] = useState(false);
   const [activeMetroLine, setActiveMetroLine] = useState("Green");
   const [metroTapStep, setMetroTapStep] = useState("from");
   const [pendingMetroFrom, setPendingMetroFrom] = useState(null);
@@ -456,6 +457,7 @@ export default function App() {
     setMetroTapStep("from");
     setPendingMetroFrom(metroObj.board_station || null);
     setStationsOpen(false);
+    setLineMapOpen(false);
     setMetroToast(null);
     setError(null);
     setNotice(null);
@@ -931,6 +933,42 @@ export default function App() {
               </div>
             </div>
 
+            <div className="metro-map-accordion">
+              <button
+                type="button"
+                className="metro-map-toggle-btn"
+                onClick={() => setLineMapOpen((open) => !open)}
+                aria-expanded={lineMapOpen}
+              >
+                <span className="metro-map-toggle-label">
+                  <span className="metro-toggle-dots" aria-hidden="true">
+                    <span className="metro-dot green" />
+                    <span className="metro-dot purple" />
+                  </span>
+                  <span>{t("viewMetroLineMap")}</span>
+                </span>
+                {lineMapOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+              </button>
+
+              {lineMapOpen && (
+                <MetroRouteLineMap
+                  activeLine={activeMetroLine}
+                  onChangeLine={setActiveMetroLine}
+                  greenStations={metroCatalog.green_line}
+                  purpleStations={metroCatalog.purple_line}
+                  boardStation={metroPageData.board_station}
+                  exitStation={metroPageData.exit_station}
+                  activeRouteStations={metroPageData.stations || []}
+                  tapStep={metroTapStep}
+                  pendingFrom={pendingMetroFrom}
+                  onStationTap={handleMetroMapTap}
+                  embedded
+                  lang={lang}
+                  t={t}
+                />
+              )}
+            </div>
+
             <div className="metro-summary-route">
               {formatStopName(metroPageData.board_station, lang)} →{" "}
               {formatStopName(metroPageData.exit_station, lang)}
@@ -976,21 +1014,6 @@ export default function App() {
             </button>
             {stationsOpen && <MetroStationTrail metro={metroPageData} lang={lang} t={t} />}
           </div>
-
-          <MetroRouteLineMap
-            activeLine={activeMetroLine}
-            onChangeLine={setActiveMetroLine}
-            greenStations={metroCatalog.green_line}
-            purpleStations={metroCatalog.purple_line}
-            boardStation={metroPageData.board_station}
-            exitStation={metroPageData.exit_station}
-            activeRouteStations={metroPageData.stations || []}
-            tapStep={metroTapStep}
-            pendingFrom={pendingMetroFrom}
-            onStationTap={handleMetroMapTap}
-            lang={lang}
-            t={t}
-          />
 
           {metroToast && <div className="metro-toast-pill">{metroToast}</div>}
 
