@@ -20,12 +20,36 @@ import {
 } from "./i18n.js";
 
 const STORAGE_KEY = "tp_passenger_request_id";
+const USER_STORAGE_KEY = "transitpulse_user";
 
-const PRIORITY_TIERS = [
-  { id: "SENIOR", labelKey: "tierSenior", tagKey: "tagHighPriority" },
-  { id: "STUDENT", labelKey: "tierStudent", tagKey: "tagPriority" },
-  { id: "GENERAL", labelKey: "tierGeneral", tagKey: null },
+const OCCUPATION_OPTIONS = [
+  { id: "student", labelKey: "occStudent" },
+  { id: "working", labelKey: "occWorking" },
+  { id: "retired", labelKey: "occRetired" },
 ];
+
+function loadSavedUser() {
+  try {
+    const raw = window.localStorage.getItem(USER_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !String(parsed.name || "").trim()) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function computeRiderTier({ age, occupation, needsPriority }) {
+  const numAge = Number(age);
+  if ((Number.isFinite(numAge) && numAge >= 60) || needsPriority) {
+    return "Senior";
+  }
+  if (occupation === "student") {
+    return "Student";
+  }
+  return "General";
+}
 
 const PRIORITY_TEXT_KEYS = {
   SENIOR: "prioHigh",
@@ -116,10 +140,23 @@ export default function App() {
 
   const toggleLang = () => setLang((prev) => (prev === "en" ? "kn" : "en"));
 
+  const [user, setUser] = useState(() => loadSavedUser());
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileName, setProfileName] = useState(() => loadSavedUser()?.name || "");
+  const [profileOccupation, setProfileOccupation] = useState(
+    () => loadSavedUser()?.occupation || "working"
+  );
+  const [profileAge, setProfileAge] = useState(() =>
+    loadSavedUser()?.age ? String(loadSavedUser().age) : ""
+  );
+  const [profileNeedsPriority, setProfileNeedsPriority] = useState(() =>
+    Boolean(loadSavedUser()?.needsPriority)
+  );
+  const [profileError, setProfileError] = useState(null);
+
   const [stops, setStops] = useState([]);
   const [originStopId, setOriginStopId] = useState("STP_BSG");
   const [destStopId, setDestStopId] = useState("STP_IND");
-  const [priorityType, setPriorityType] = useState("SENIOR");
   const [requestMode, setRequestMode] = useState("MANUAL_SELECT");
 
   const [activeStatus, setActiveStatus] = useState(null);
@@ -445,15 +482,60 @@ export default function App() {
     );
   };
 
+  const handleSaveProfile = (e) => {
+    e.preventDefault();
+    const trimmedName = profileName.trim();
+    if (!trimmedName) {
+      setProfileError(t("nameRequired"));
+      return;
+    }
+    const numericAge = parseInt(profileAge, 10);
+    if (!Number.isFinite(numericAge) || numericAge < 5 || numericAge > 120) {
+      setProfileError(t("ageRequired"));
+      return;
+    }
+    const tier = computeRiderTier({
+      age: numericAge,
+      occupation: profileOccupation,
+      needsPriority: profileNeedsPriority,
+    });
+    const nextUser = {
+      name: trimmedName,
+      occupation: profileOccupation,
+      age: numericAge,
+      needsPriority: Boolean(profileNeedsPriority),
+      tier,
+    };
+    try {
+      window.localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(nextUser));
+    } catch {
+      // ignore
+    }
+    setUser(nextUser);
+    setEditingProfile(false);
+    setProfileError(null);
+  };
+
+  const handleOpenProfileEditor = () => {
+    setProfileName(user?.name || "");
+    setProfileOccupation(user?.occupation || "working");
+    setProfileAge(user?.age ? String(user.age) : "");
+    setProfileNeedsPriority(Boolean(user?.needsPriority));
+    setProfileError(null);
+    setEditingProfile(true);
+  };
+
   const handleRequestBus = async (e) => {
     e.preventDefault();
     setError(null);
     setNotice(null);
     setLoading(true);
     try {
+      const apiPriority = String(user?.tier || "General").toUpperCase();
       const res = await passengerApi.createRequest({
-        passenger_label: "",
-        priority_type: priorityType,
+        passenger_label: user?.name || "",
+        priority_type:
+          apiPriority === "SENIOR" || apiPriority === "STUDENT" ? apiPriority : "GENERAL",
         origin_stop_id: originStopId,
         dest_stop_id: destStopId,
         request_mode: requestMode,
@@ -536,11 +618,13 @@ export default function App() {
     }
   };
 
+  const showLoginScreen = !user || editingProfile;
   const destOptions = stops.filter((s) => s.stop_id !== originStopId);
   const bottomMetroOption = activeStatus
     ? activeStatus.metro_alternative || eligibleMetro
     : previewMetro || eligibleMetro;
   const showBottomMetroButton =
+    !showLoginScreen &&
     activeView === "bus" &&
     !boardedMsg &&
     Boolean(bottomMetroOption) &&
@@ -562,7 +646,98 @@ export default function App() {
 
   return (
     <div className={`mobile-frame ${showBottomMetroButton ? "has-bottom-metro" : ""}`}>
-      {activeView === "metro" && metroPageData ? (
+      {showLoginScreen ? (
+        <div className="login-shell">
+          <header className="header-bar">
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <Bus size={21} color="#2563eb" />
+              <h1 className="brand-title">TransitPulse</h1>
+            </div>
+            <div className="header-actions">
+              {user && (
+                <button
+                  type="button"
+                  className="switch-user-pill"
+                  onClick={() => setEditingProfile(false)}
+                >
+                  {t("back")}
+                </button>
+              )}
+              {langToggleBtn}
+            </div>
+          </header>
+
+          <form className="card login-card" onSubmit={handleSaveProfile}>
+            <div className="login-welcome-head">
+              <h2 className="login-title">{t("welcomeTitle")}</h2>
+              <p className="login-subtitle">{t("welcomeSubtitle")}</p>
+            </div>
+
+            {profileError && <div className="error-pill">{profileError}</div>}
+
+            <div>
+              <label className="field-label" htmlFor="tp-rider-name">
+                {t("yourName")}
+              </label>
+              <input
+                id="tp-rider-name"
+                type="text"
+                className="text-input"
+                placeholder={t("namePlaceholder")}
+                value={profileName}
+                onChange={(e) => setProfileName(e.target.value)}
+                autoComplete="name"
+              />
+            </div>
+
+            <div>
+              <label className="field-label">{t("occupation")}</label>
+              <div className="occ-pill-grid">
+                {OCCUPATION_OPTIONS.map((occ) => (
+                  <button
+                    type="button"
+                    key={occ.id}
+                    className={`occ-pill ${profileOccupation === occ.id ? "selected" : ""}`}
+                    onClick={() => setProfileOccupation(occ.id)}
+                  >
+                    {t(occ.labelKey)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="field-label" htmlFor="tp-rider-age">
+                {t("ageLabel")}
+              </label>
+              <input
+                id="tp-rider-age"
+                type="number"
+                min={5}
+                max={120}
+                inputMode="numeric"
+                className="text-input"
+                placeholder={t("agePlaceholder")}
+                value={profileAge}
+                onChange={(e) => setProfileAge(e.target.value)}
+              />
+            </div>
+
+            <label className="priority-check-row">
+              <input
+                type="checkbox"
+                checked={profileNeedsPriority}
+                onChange={(e) => setProfileNeedsPriority(e.target.checked)}
+              />
+              <span>{t("needPrioritySeating")}</span>
+            </label>
+
+            <button type="submit" className="cta-btn">
+              {t("continueBtn")}
+            </button>
+          </form>
+        </div>
+      ) : activeView === "metro" && metroPageData ? (
         <div className="metro-page">
           <div className="metro-page-topbar">
             <button
@@ -634,11 +809,22 @@ export default function App() {
       ) : (
         <>
           <header className="header-bar">
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <Bus size={21} color="#2563eb" />
-              <h1 className="brand-title">{t("brandTitle")}</h1>
+            <div className="header-greeting-wrap">
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <Bus size={20} color="#2563eb" />
+                <h1 className="brand-title">
+                  {t("hiGreeting")} {user.name}
+                </h1>
+              </div>
             </div>
             <div className="header-actions">
+              <button
+                type="button"
+                className="switch-user-pill"
+                onClick={handleOpenProfileEditor}
+              >
+                {t("switchUser")}
+              </button>
               <span
                 className={`live-dot ${wsLive ? "" : "offline"}`}
                 title={wsLive ? "Live" : "Syncing"}
@@ -874,23 +1060,6 @@ export default function App() {
                 </option>
               ))}
             </select>
-          </div>
-
-          <div>
-            <label className="field-label">{t("whoTravelling")}</label>
-            <div className="tier-list">
-              {PRIORITY_TIERS.map((tier) => (
-                <button
-                  type="button"
-                  key={tier.id}
-                  className={`tier-card ${priorityType === tier.id ? "selected" : ""}`}
-                  onClick={() => setPriorityType(tier.id)}
-                >
-                  <span className="tier-name">{t(tier.labelKey)}</span>
-                  {tier.tagKey && <span className="tier-tag">{t(tier.tagKey)}</span>}
-                </button>
-              ))}
-            </div>
           </div>
 
           <button type="submit" className="cta-btn" disabled={loading || stops.length < 2}>
