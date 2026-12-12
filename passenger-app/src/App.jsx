@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
+  ArrowUpDown,
   Bus,
   ChevronDown,
   ChevronUp,
@@ -9,6 +10,7 @@ import {
   Navigation,
   TicketCheck,
   TrainFront,
+  User,
 } from "lucide-react";
 import { API_BASE, passengerApi, WS_URL } from "./api.js";
 import {
@@ -153,6 +155,7 @@ export default function App() {
     Boolean(loadSavedUser()?.needsPriority)
   );
   const [profileError, setProfileError] = useState(null);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
 
   const [stops, setStops] = useState([]);
   const [originStopId, setOriginStopId] = useState("STP_BSG");
@@ -522,7 +525,16 @@ export default function App() {
     setProfileAge(user?.age ? String(user.age) : "");
     setProfileNeedsPriority(Boolean(user?.needsPriority));
     setProfileError(null);
+    setProfileModalOpen(false);
     setEditingProfile(true);
+  };
+
+  const handleSwapStops = () => {
+    if (!originStopId || !destStopId || originStopId === destStopId) return;
+    const prevOrig = originStopId;
+    setOriginStopId(destStopId);
+    setDestStopId(prevOrig);
+    setRequestMode("MANUAL_SELECT");
   };
 
   const handleRequestBus = async (e) => {
@@ -623,7 +635,7 @@ export default function App() {
   const bottomMetroOption = activeStatus
     ? activeStatus.metro_alternative || eligibleMetro
     : previewMetro || eligibleMetro;
-  const showBottomMetroButton =
+  const showBottomMetroPill =
     !showLoginScreen &&
     activeView === "bus" &&
     !boardedMsg &&
@@ -631,6 +643,16 @@ export default function App() {
     (!activeStatus ||
       activeStatus.status === "WAITING" ||
       activeStatus.status === "DISPATCHED");
+  const showBottomDock = !showLoginScreen && activeView === "bus" && Boolean(user);
+
+  const profileOccKey =
+    OCCUPATION_OPTIONS.find((o) => o.id === user?.occupation)?.labelKey || "occWorking";
+  const profileTierKey =
+    user?.tier === "Senior"
+      ? "prioritySenior"
+      : user?.tier === "Student"
+      ? "priorityStudent"
+      : "priorityGeneral";
 
   const langToggleBtn = (
     <button
@@ -645,7 +667,7 @@ export default function App() {
   );
 
   return (
-    <div className={`mobile-frame ${showBottomMetroButton ? "has-bottom-metro" : ""}`}>
+    <div className={`mobile-frame ${showBottomDock ? "has-bottom-metro" : ""}`}>
       {showLoginScreen ? (
         <div className="login-shell">
           <header className="header-bar">
@@ -809,29 +831,16 @@ export default function App() {
       ) : (
         <>
           <header className="header-bar">
-            <div className="header-greeting-wrap">
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <Bus size={20} color="#2563eb" />
-                <h1 className="brand-title">
-                  {t("hiGreeting")} {user.name}
-                </h1>
-              </div>
-            </div>
-            <div className="header-actions">
-              <button
-                type="button"
-                className="switch-user-pill"
-                onClick={handleOpenProfileEditor}
-              >
-                {t("switchUser")}
-              </button>
+            <div className="header-left-brand">
+              <Bus size={20} color="#2563eb" />
+              <h1 className="brand-title">TransitPulse</h1>
               <span
                 className={`live-dot ${wsLive ? "" : "offline"}`}
                 title={wsLive ? "Live" : "Syncing"}
                 aria-label={wsLive ? "Live" : "Syncing"}
               />
-              {langToggleBtn}
             </div>
+            <div className="header-actions">{langToggleBtn}</div>
           </header>
 
           {error && <div className="error-pill">{error}</div>}
@@ -1046,6 +1055,20 @@ export default function App() {
             </button>
           </div>
 
+          <div className="stop-swap-divider">
+            <span className="stop-swap-line" />
+            <button
+              type="button"
+              className="stop-swap-btn"
+              onClick={handleSwapStops}
+              title={t("swapStopsTitle")}
+              aria-label={t("swapStopsTitle")}
+            >
+              <ArrowUpDown size={14} />
+            </button>
+            <span className="stop-swap-line" />
+          </div>
+
           <div>
             <label className="field-label">{t("toLabel")}</label>
             <select
@@ -1071,24 +1094,97 @@ export default function App() {
         </>
       )}
 
-      {showBottomMetroButton && (
-        <div className="bottom-metro-dock">
+      {showBottomDock && (
+        <div
+          className={`bottom-metro-dock ${
+            showBottomMetroPill ? "with-metro" : "profile-only"
+          }`}
+        >
+          {showBottomMetroPill && (
+            <button
+              type="button"
+              className="bottom-metro-btn"
+              onClick={() => openMetroPage(bottomMetroOption)}
+            >
+              <span className="bottom-metro-left">
+                <TrainFront size={16} />
+                <span>
+                  {t("metroAlternative")} • ~{bottomMetroOption.eta_mins}
+                  {t("minShort")} • ₹{bottomMetroOption.fare}
+                </span>
+              </span>
+            </button>
+          )}
           <button
             type="button"
-            className="bottom-metro-btn"
-            onClick={() => openMetroPage(bottomMetroOption)}
+            className="profile-fab-btn"
+            onClick={() => setProfileModalOpen(true)}
+            title={t("profileTitle")}
+            aria-label={t("profileTitle")}
           >
-            <span className="bottom-metro-left">
-              <TrainFront size={17} />
-              <span>
-                {t("metroAlternative")} • ~{bottomMetroOption.eta_mins}
-                {t("minShort")} • ₹{bottomMetroOption.fare}
-              </span>
-            </span>
-            <span className="bottom-metro-tag">
-              {bottomMetroOption.crowded ? t("beatCrowd") : t("metroRouteTag")}
-            </span>
+            <User size={17} />
           </button>
+        </div>
+      )}
+
+      {profileModalOpen && user && (
+        <div
+          className="profile-modal-backdrop"
+          onClick={() => setProfileModalOpen(false)}
+          role="presentation"
+        >
+          <div
+            className="profile-modal-card"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("profileTitle")}
+          >
+            <div className="profile-modal-header">
+              <div className="profile-modal-title-wrap">
+                <span className="profile-modal-avatar">
+                  <User size={16} />
+                </span>
+                <h2 className="profile-modal-title">{t("profileTitle")}</h2>
+              </div>
+            </div>
+
+            <div className="profile-detail-list">
+              <div className="profile-detail-row">
+                <span className="profile-detail-label">{t("nameLabel")}</span>
+                <span className="profile-detail-value">{user.name}</span>
+              </div>
+              <div className="profile-detail-row">
+                <span className="profile-detail-label">{t("occupation")}</span>
+                <span className="profile-detail-value">{t(profileOccKey)}</span>
+              </div>
+              <div className="profile-detail-row">
+                <span className="profile-detail-label">{t("ageLabel")}</span>
+                <span className="profile-detail-value">{user.age}</span>
+              </div>
+              <div className="profile-detail-row">
+                <span className="profile-detail-label">{t("priorityStatusLabel")}</span>
+                <span className="profile-tier-pill">{t(profileTierKey)}</span>
+              </div>
+            </div>
+
+            <div className="profile-modal-actions">
+              <button
+                type="button"
+                className="btn-profile-edit"
+                onClick={handleOpenProfileEditor}
+              >
+                {t("editProfile")}
+              </button>
+              <button
+                type="button"
+                className="btn-profile-close"
+                onClick={() => setProfileModalOpen(false)}
+              >
+                {t("closeBtn")}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
