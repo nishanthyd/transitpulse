@@ -43,6 +43,7 @@ def _build_ws_payload() -> dict:
     snap = ps.get_live_snapshot()
     overview = admin_engine.get_admin_overview()
     snap["recommendations"] = overview["recommendations"]
+    snap["metrics"] = overview["kpis"]
     snap["admin_overview"] = overview
     return snap
 
@@ -111,10 +112,18 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.get("/api/live-state")
+@app.get("/api/state")
+async def get_live_state() -> dict:
+    async with _db_lock:
+        ps.ensure_db_initialized()
+        return _build_ws_payload()
 
 
 # ---------------------------------------------------------------------------

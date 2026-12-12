@@ -1,12 +1,10 @@
-const isLocalDev =
-  typeof window !== "undefined" &&
-  (["localhost", "127.0.0.1"].includes(window.location.hostname) ||
-    ["5173", "5174", "5175"].includes(window.location.port));
-const defaultApiBase = isLocalDev
-  ? `http://${window.location.hostname}:8000`
-  : "https://transitpulse-6ccx.onrender.com";
-
-export const API_BASE = (import.meta.env.VITE_API_URL || defaultApiBase).replace(/\/+$/, "");
+export const API_BASE = (
+  import.meta.env.VITE_API_URL ||
+  (typeof window !== "undefined" &&
+  (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
+    ? "http://localhost:8000"
+    : "https://transitpulse-6ccx.onrender.com")
+).replace(/\/+$/, "");
 const WS_BASE = API_BASE.replace(/^http/, "ws");
 export const WS_URL = `${WS_BASE}/ws/live`;
 
@@ -33,6 +31,7 @@ async function request(path, options = {}) {
 
 export const passengerApi = {
   getStops: () => request("/api/stops"),
+  getLiveState: () => request("/api/live-state"),
   locateStop: (lat, lon) =>
     request("/api/passenger/locate", {
       method: "POST",

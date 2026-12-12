@@ -66,10 +66,27 @@ export default function App() {
       .then(setOverview)
       .catch((err) => showToast(err.message));
 
+    let disposed = false;
     let ws = null;
     let reconnectTimer = null;
+    let pollTimer = null;
+
+    const scheduleReconnect = () => {
+      if (disposed || reconnectTimer) return;
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        if (!disposed) connect();
+      }, 2000);
+    };
+
     const connect = () => {
-      ws = new WebSocket(WS_URL);
+      try {
+        ws = new WebSocket(WS_URL);
+      } catch {
+        setWsLive(false);
+        scheduleReconnect();
+        return;
+      }
       ws.onopen = () => setWsLive(true);
       ws.onmessage = (evt) => {
         try {
@@ -81,12 +98,33 @@ export default function App() {
           // ignore
         }
       };
+      ws.onerror = () => {
+        setWsLive(false);
+        if (ws && ws.readyState !== WebSocket.CLOSED) {
+          ws.close();
+        }
+        scheduleReconnect();
+      };
       ws.onclose = () => {
         setWsLive(false);
-        reconnectTimer = setTimeout(connect, 1500);
+        scheduleReconnect();
       };
     };
     connect();
+
+    // 2s HTTP fallback polling whenever WebSocket is not OPEN
+    pollTimer = setInterval(() => {
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        adminApi
+          .getLiveState()
+          .then((payload) => {
+            if (payload?.admin_overview) {
+              setOverview(payload.admin_overview);
+            }
+          })
+          .catch(() => {});
+      }
+    }, 2000);
 
     const handleDocClick = (e) => {
       if (menuRef.current && !menuRef.current.contains(e.target)) {
@@ -96,7 +134,9 @@ export default function App() {
     document.addEventListener("mousedown", handleDocClick);
 
     return () => {
+      disposed = true;
       if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (pollTimer) clearInterval(pollTimer);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       if (ws) ws.close();
       document.removeEventListener("mousedown", handleDocClick);

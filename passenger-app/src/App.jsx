@@ -89,56 +89,91 @@ export default function App() {
       // ignore
     }
 
+    let disposed = false;
     let reconnectTimer = null;
+    let pollTimer = null;
     let ws = null;
 
+    const handleSnapshot = (snap) => {
+      if (Array.isArray(snap.stops)) {
+        setStops(snap.stops);
+      }
+
+      const reqId = activeReqIdRef.current;
+      if (!reqId) return;
+
+      if (Array.isArray(snap.passenger_requests)) {
+        const stillWaiting = snap.passenger_requests.some((r) => r.request_id === reqId);
+        if (!stillWaiting) {
+          clearSavedRequest();
+          return;
+        }
+      }
+
+      passengerApi
+        .getStatus(reqId)
+        .then((st) => {
+          if (st.status === "WAITING") {
+            setActiveStatus(st);
+          } else {
+            clearSavedRequest();
+          }
+        })
+        .catch(() => {
+          clearSavedRequest();
+        });
+    };
+
+    const scheduleReconnect = () => {
+      if (disposed || reconnectTimer) return;
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        if (!disposed) connectWs();
+      }, 2000);
+    };
+
     const connectWs = () => {
-      ws = new WebSocket(WS_URL);
+      try {
+        ws = new WebSocket(WS_URL);
+      } catch {
+        setWsLive(false);
+        scheduleReconnect();
+        return;
+      }
       ws.onopen = () => setWsLive(true);
       ws.onmessage = (evt) => {
         try {
-          const snap = JSON.parse(evt.data);
-          if (Array.isArray(snap.stops)) {
-            setStops(snap.stops);
-          }
-
-          const reqId = activeReqIdRef.current;
-          if (!reqId) return;
-
-          // If DB was reset or request disappeared from active WAITING list, silently reset to Screen 1
-          if (Array.isArray(snap.passenger_requests)) {
-            const stillWaiting = snap.passenger_requests.some((r) => r.request_id === reqId);
-            if (!stillWaiting) {
-              clearSavedRequest();
-              return;
-            }
-          }
-
-          passengerApi
-            .getStatus(reqId)
-            .then((st) => {
-              if (st.status === "WAITING") {
-                setActiveStatus(st);
-              } else {
-                clearSavedRequest();
-              }
-            })
-            .catch(() => {
-              clearSavedRequest();
-            });
+          handleSnapshot(JSON.parse(evt.data));
         } catch {
           // ignore malformed frame
         }
       };
+      ws.onerror = () => {
+        setWsLive(false);
+        if (ws && ws.readyState !== WebSocket.CLOSED) {
+          ws.close();
+        }
+        scheduleReconnect();
+      };
       ws.onclose = () => {
         setWsLive(false);
-        reconnectTimer = setTimeout(connectWs, 1500);
+        scheduleReconnect();
       };
     };
 
     connectWs();
+
+    // 2s HTTP polling fallback whenever WebSocket is not OPEN
+    pollTimer = setInterval(() => {
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        passengerApi.getLiveState().then(handleSnapshot).catch(() => {});
+      }
+    }, 2000);
+
     return () => {
+      disposed = true;
       if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (pollTimer) clearInterval(pollTimer);
       if (ws) ws.close();
     };
   }, []);

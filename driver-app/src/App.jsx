@@ -1,15 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowRight, BellRing, Bus, Check, Flag } from "lucide-react";
 
-const isLocalDev =
-  typeof window !== "undefined" &&
-  (["localhost", "127.0.0.1"].includes(window.location.hostname) ||
-    ["5173", "5174", "5175"].includes(window.location.port));
-const defaultApiBase = isLocalDev
-  ? `http://${window.location.hostname}:8000`
-  : "https://transitpulse-6ccx.onrender.com";
-
-const API_BASE = (import.meta.env.VITE_API_URL || defaultApiBase).replace(/\/+$/, "");
+const API_BASE = (
+  import.meta.env.VITE_API_URL ||
+  (typeof window !== "undefined" &&
+  (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
+    ? "http://localhost:8000"
+    : "https://transitpulse-6ccx.onrender.com")
+).replace(/\/+$/, "");
 const WS_BASE = API_BASE.replace(/^http/, "ws");
 const WS_URL = `${WS_BASE}/ws/live`;
 
@@ -122,15 +120,32 @@ export default function App() {
   };
 
   useEffect(() => {
-    fetch(`${API_BASE}/api/admin/overview`)
+    fetch(`${API_BASE}/api/live-state`)
       .then((r) => r.json())
       .then(applySnapshot)
       .catch(() => {});
 
+    let disposed = false;
     let ws = null;
-    let timer = null;
+    let reconnectTimer = null;
+    let pollTimer = null;
+
+    const scheduleReconnect = () => {
+      if (disposed || reconnectTimer) return;
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        if (!disposed) connect();
+      }, 2000);
+    };
+
     const connect = () => {
-      ws = new WebSocket(WS_URL);
+      try {
+        ws = new WebSocket(WS_URL);
+      } catch {
+        setWsLive(false);
+        scheduleReconnect();
+        return;
+      }
       ws.onopen = () => setWsLive(true);
       ws.onmessage = (evt) => {
         try {
@@ -140,15 +155,35 @@ export default function App() {
           // ignore
         }
       };
+      ws.onerror = () => {
+        setWsLive(false);
+        if (ws && ws.readyState !== WebSocket.CLOSED) {
+          ws.close();
+        }
+        scheduleReconnect();
+      };
       ws.onclose = () => {
         setWsLive(false);
-        timer = setTimeout(connect, 1500);
+        scheduleReconnect();
       };
     };
 
     connect();
+
+    // 2s HTTP fallback polling whenever WebSocket is not OPEN
+    pollTimer = setInterval(() => {
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        fetch(`${API_BASE}/api/live-state`)
+          .then((r) => r.json())
+          .then(applySnapshot)
+          .catch(() => {});
+      }
+    }, 2000);
+
     return () => {
-      if (timer) clearTimeout(timer);
+      disposed = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (pollTimer) clearInterval(pollTimer);
       if (ws) ws.close();
     };
   }, []);
