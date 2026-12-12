@@ -31,29 +31,8 @@ function formatStopwatch(totalSeconds) {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
-function MetroLineBadges({ metro }) {
-  const showSecond = metro.needs_interchange && metro.exit_line !== metro.board_line;
-  return (
-    <div className="metro-line-pills">
-      <span
-        className="metro-line-pill"
-        style={{ backgroundColor: metro.board_line_color || "#16a34a" }}
-      >
-        {metro.board_line}
-      </span>
-      {showSecond && (
-        <>
-          <span className="metro-line-arrow">→</span>
-          <span
-            className="metro-line-pill"
-            style={{ backgroundColor: metro.exit_line_color || "#9333ea" }}
-          >
-            {metro.exit_line}
-          </span>
-        </>
-      )}
-    </div>
-  );
+function lineClassFor(lineName) {
+  return String(lineName || "").toLowerCase().includes("purple") ? "purple" : "green";
 }
 
 function MetroStationTrail({ metro }) {
@@ -69,10 +48,11 @@ function MetroStationTrail({ metro }) {
         const isBoard = idx === 0;
         const isExit = idx === stations.length - 1;
         const isInterchange = idx === interchangeIdx;
-        const dotColor =
+        const usePurple =
           interchangeIdx >= 0 && idx > interchangeIdx
-            ? metro.exit_line_color || "#9333ea"
-            : metro.board_line_color || "#16a34a";
+            ? String(metro.exit_line || "").toLowerCase().includes("purple")
+            : String(metro.board_line || "").toLowerCase().includes("purple");
+        const dotColor = usePurple ? "#c084fc" : "#34d399";
 
         return (
           <div key={`${st}-${idx}`} className="metro-trail-step">
@@ -80,12 +60,17 @@ function MetroStationTrail({ metro }) {
               className={`metro-trail-dot ${
                 isBoard || isExit || isInterchange ? "major" : ""
               }`}
-              style={{ borderColor: dotColor, backgroundColor: isBoard || isExit || isInterchange ? dotColor : "#ffffff" }}
+              style={{
+                borderColor: dotColor,
+                backgroundColor: isBoard || isExit || isInterchange ? dotColor : "#18181b",
+              }}
             />
             <span className="metro-trail-name">
               {st}
               {isBoard && <span className="metro-step-tag">Board</span>}
-              {isInterchange && <span className="metro-step-tag interchange">Switch to {metro.exit_line}</span>}
+              {isInterchange && (
+                <span className="metro-step-tag interchange">Switch to {metro.exit_line}</span>
+              )}
               {isExit && <span className="metro-step-tag exit">Get Off</span>}
             </span>
           </div>
@@ -420,12 +405,14 @@ export default function App() {
   const handleOpenOfficialMetroApp = () => {
     const isAndroid = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
     if (isAndroid) {
-      window.open("intent://#Intent;package=com.bmrcl.nammametro;end", "_blank", "noopener");
-      setTimeout(() => {
-        window.open("https://english.bmrc.co.in/", "_blank", "noopener,noreferrer");
-      }, 600);
+      window.location.href =
+        "intent://#Intent;package=com.aum.nammametro;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dcom.aum.nammametro;end";
     } else {
-      window.open("https://english.bmrc.co.in/", "_blank", "noopener,noreferrer");
+      window.open(
+        "https://play.google.com/store/apps/details?id=com.aum.nammametro",
+        "_blank",
+        "noopener,noreferrer"
+      );
     }
   };
 
@@ -605,10 +592,7 @@ export default function App() {
               <div className="metro-station-block">
                 <span className="metro-station-dir">FROM STATION</span>
                 <div className="metro-station-name">{metroPageData.board_station}</div>
-                <span
-                  className="metro-line-pill"
-                  style={{ backgroundColor: metroPageData.board_line_color || "#15803d" }}
-                >
+                <span className={`metro-line-pill ${lineClassFor(metroPageData.board_line)}`}>
                   {metroPageData.board_line}
                 </span>
               </div>
@@ -616,10 +600,7 @@ export default function App() {
               <div className="metro-station-block" style={{ textAlign: "right", alignItems: "flex-end" }}>
                 <span className="metro-station-dir">TO STATION</span>
                 <div className="metro-station-name">{metroPageData.exit_station}</div>
-                <span
-                  className="metro-line-pill"
-                  style={{ backgroundColor: metroPageData.exit_line_color || "#7e22ce" }}
-                >
+                <span className={`metro-line-pill ${lineClassFor(metroPageData.exit_line)}`}>
                   {metroPageData.exit_line}
                 </span>
               </div>
