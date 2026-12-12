@@ -926,47 +926,120 @@ class AdminMLEngine:
             return {"message": f"Applied scenario {sim_row['scenario_name']} for {target_stop}.", "recommendation": decided}
         return {"message": f"Scenario {sim_row['scenario_name']} acknowledged.", "recommendation": None}
 
-    def trigger_demo(self, trigger: str, db_path: str = DEFAULT_DB_PATH) -> Dict[str, Any]:
+    def trigger_crowd_surge(
+        self,
+        stop_id: Optional[str] = None,
+        dest_stop_id: Optional[str] = None,
+        db_path: str = DEFAULT_DB_PATH,
+    ) -> Dict[str, Any]:
+        conn = get_connection(db_path)
+        try:
+            all_stops = conn.execute(
+                "SELECT stop_id, name FROM stops ORDER BY name ASC;"
+            ).fetchall()
+            if not all_stops:
+                raise ValueError("No stops configured in database.")
+
+            stop_lookup = {s["stop_id"]: s["name"] for s in all_stops}
+            chosen_stop_id = stop_id or all_stops[0]["stop_id"]
+            if chosen_stop_id not in stop_lookup:
+                raise ValueError(f"Unknown stop_id: {chosen_stop_id}")
+
+            chosen_dest_id = dest_stop_id
+            if chosen_dest_id:
+                if chosen_dest_id not in stop_lookup:
+                    raise ValueError(f"Unknown dest_stop_id: {chosen_dest_id}")
+                if chosen_dest_id == chosen_stop_id:
+                    raise ValueError("Origin and destination stops must be different.")
+            else:
+                # Pick a realistic downstream stop on a route serving chosen_stop_id
+                routes = conn.execute("SELECT ordered_stop_ids FROM routes;").fetchall()
+                for r in routes:
+                    seq = json.loads(r["ordered_stop_ids"])
+                    if chosen_stop_id in seq and len(seq) > 1:
+                        idx = seq.index(chosen_stop_id)
+                        candidate = seq[(idx + 2) % len(seq)]
+                        if candidate == chosen_stop_id:
+                            candidate = seq[(idx + 1) % len(seq)]
+                        if candidate != chosen_stop_id and candidate in stop_lookup:
+                            chosen_dest_id = candidate
+                            break
+                if not chosen_dest_id:
+                    chosen_dest_id = next(
+                        s["stop_id"] for s in all_stops if s["stop_id"] != chosen_stop_id
+                    )
+
+            origin_name = stop_lookup[chosen_stop_id]
+            dest_name = stop_lookup[chosen_dest_id]
+
+            conn.execute(
+                "UPDATE stops SET surge_rate = 0.96, comm_status = 'ONLINE' WHERE stop_id = ?;",
+                (chosen_stop_id,),
+            )
+
+            surge_riders = [
+                (f"REQ_{uuid.uuid4().hex[:6].upper()}", f"{origin_name} Senior #1", "SENIOR", 2.5, chosen_stop_id, chosen_dest_id, 480),
+                (f"REQ_{uuid.uuid4().hex[:6].upper()}", f"{origin_name} Senior #2", "SENIOR", 2.5, chosen_stop_id, chosen_dest_id, 360),
+                (f"REQ_{uuid.uuid4().hex[:6].upper()}", f"{origin_name} Student #1", "STUDENT", 1.5, chosen_stop_id, chosen_dest_id, 300),
+                (f"REQ_{uuid.uuid4().hex[:6].upper()}", f"{origin_name} Rider #1", "GENERAL", 1.0, chosen_stop_id, chosen_dest_id, 240),
+                (f"REQ_{uuid.uuid4().hex[:6].upper()}", f"{origin_name} Rider #2", "GENERAL", 1.0, chosen_stop_id, chosen_dest_id, 180),
+            ]
+            for rid, lbl, ptype, pw, orig, dst, ws in surge_riders:
+                conn.execute(
+                    """
+                    INSERT INTO passenger_requests (
+                        request_id, passenger_label, priority_type, priority_weight,
+                        origin_stop_id, dest_stop_id, request_mode, wait_seconds, priority_score, status
+                    ) VALUES (?, ?, ?, ?, ?, ?, 'MANUAL_SELECT', ?, ?, 'WAITING');
+                    """,
+                    (rid, lbl, ptype, pw, orig, dst, ws, round(pw * (ws / 60.0), 2)),
+                )
+
+            conn.execute(
+                """
+                UPDATE stops SET waiting_count = (
+                    SELECT COUNT(*) FROM passenger_requests WHERE origin_stop_id = ? AND status = 'WAITING'
+                ) WHERE stop_id = ?;
+                """,
+                (chosen_stop_id, chosen_stop_id),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        self.create_immediate_passenger_recommendation(
+            chosen_stop_id, chosen_dest_id, "SENIOR", db_path=db_path
+        )
+        self.reconcile_sensors_and_tickets(db_path=db_path)
+        self.refresh_pending_corridor_recommendations(db_path=db_path)
+        return {
+            "trigger": "crowd_surge",
+            "stop_id": chosen_stop_id,
+            "dest_stop_id": chosen_dest_id,
+            "message": f"Crowd Surge triggered at {origin_name} → {dest_name}: 5 mixed-tier priority riders queued.",
+        }
+
+    def trigger_demo(
+        self,
+        trigger: str,
+        stop_id: Optional[str] = None,
+        dest_stop_id: Optional[str] = None,
+        db_path: str = DEFAULT_DB_PATH,
+    ) -> Dict[str, Any]:
         if trigger == "reset":
             init_db(db_path, reset=True)
             seed_database(db_path)
             self.evaluate_ml_load_balancing(db_path=db_path)
             return {"trigger": "reset", "message": "Restored clean initial Bengaluru BMTC seed state."}
 
+        if trigger in ("crowd_surge", "crowd-surge"):
+            return self.trigger_crowd_surge(
+                stop_id=stop_id, dest_stop_id=dest_stop_id, db_path=db_path
+            )
+
         conn = get_connection(db_path)
         try:
-            if trigger == "basavanagudi_surge":
-                conn.execute(
-                    "UPDATE stops SET surge_rate = 0.96, comm_status = 'ONLINE' WHERE stop_id = 'STP_BSG';"
-                )
-                surge_riders = [
-                    (f"REQ_{uuid.uuid4().hex[:6].upper()}", "Fair Senior #1", "SENIOR", 2.5, "STP_BSG", "STP_IND", 660),
-                    (f"REQ_{uuid.uuid4().hex[:6].upper()}", "Fair Senior #2", "SENIOR", 2.5, "STP_BSG", "STP_MAJ", 540),
-                    (f"REQ_{uuid.uuid4().hex[:6].upper()}", "Fair Student #1", "STUDENT", 1.5, "STP_BSG", "STP_SLK", 420),
-                    (f"REQ_{uuid.uuid4().hex[:6].upper()}", "Fair Visitor #1", "GENERAL", 1.0, "STP_BSG", "STP_MRT", 360),
-                    (f"REQ_{uuid.uuid4().hex[:6].upper()}", "Fair Visitor #2", "GENERAL", 1.0, "STP_BSG", "STP_IND", 300),
-                ]
-                for rid, lbl, ptype, pw, orig, dst, ws in surge_riders:
-                    conn.execute(
-                        """
-                        INSERT INTO passenger_requests (
-                            request_id, passenger_label, priority_type, priority_weight,
-                            origin_stop_id, dest_stop_id, request_mode, wait_seconds, priority_score, status
-                        ) VALUES (?, ?, ?, ?, ?, ?, 'MANUAL_SELECT', ?, ?, 'WAITING');
-                        """,
-                        (rid, lbl, ptype, pw, orig, dst, ws, round(pw * (ws / 60.0), 2)),
-                    )
-                conn.execute(
-                    """
-                    UPDATE stops SET waiting_count = (
-                        SELECT COUNT(*) FROM passenger_requests WHERE origin_stop_id = 'STP_BSG' AND status = 'WAITING'
-                    ) WHERE stop_id = 'STP_BSG';
-                    """
-                )
-                conn.commit()
-                msg = "Basavanagudi Fair Surge triggered: 5 priority riders queued & ML load-balancing recommendation generated."
-
-            elif trigger == "network_drop":
+            if trigger == "network_drop":
                 conn.execute("UPDATE stops SET comm_status = 'FAILED' WHERE stop_id = 'STP_KRM';")
                 conn.commit()
                 msg = "Network link drop simulated at Koramangala (STP_KRM) — dashed failure links active."

@@ -4,7 +4,7 @@ import asyncio
 from contextlib import asynccontextmanager
 from typing import Literal, Optional, Set
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -32,6 +32,11 @@ class RecommendationDecisionRequest(BaseModel):
 
 class WhatIfRequest(BaseModel):
     target_stop_id: str = "STP_BSG"
+
+
+class CrowdSurgeRequest(BaseModel):
+    stop_id: Optional[str] = None
+    dest_stop_id: Optional[str] = None
 
 
 admin_engine = AdminMLEngine()
@@ -278,11 +283,32 @@ async def resolve_alert(alert_id: str) -> dict:
     return {**res, "overview": overview}
 
 
-@app.post("/api/demo/{trigger}")
-async def run_demo_trigger(trigger: str) -> dict:
+@app.post("/api/simulate-crowd-surge")
+async def simulate_crowd_surge(payload: CrowdSurgeRequest) -> dict:
     async with _db_lock:
         try:
-            res = admin_engine.trigger_demo(trigger)
+            res = admin_engine.trigger_crowd_surge(
+                stop_id=payload.stop_id, dest_stop_id=payload.dest_stop_id
+            )
+            overview = admin_engine.get_admin_overview()
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    await broadcast_live()
+    return {**res, "overview": overview}
+
+
+@app.post("/api/demo/{trigger}")
+async def run_demo_trigger(
+    trigger: str,
+    payload: Optional[CrowdSurgeRequest] = Body(default=None),
+) -> dict:
+    async with _db_lock:
+        try:
+            res = admin_engine.trigger_demo(
+                trigger,
+                stop_id=payload.stop_id if payload else None,
+                dest_stop_id=payload.dest_stop_id if payload else None,
+            )
             overview = admin_engine.get_admin_overview()
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc

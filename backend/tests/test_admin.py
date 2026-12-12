@@ -29,15 +29,24 @@ def test_admin_overview_whatif_and_recommendation_decision():
     assert len(ov["edges"]) >= 6
     assert ov["kpis"]["active_fleet"] == 12
 
-    # Trigger Basavanagudi Fair surge -> spikes waiting_count & surge_rate
-    r_surge = client.post("/api/demo/basavanagudi_surge")
+    # Trigger dynamic Crowd Surge on a chosen stop (e.g. Marathahalli -> Indiranagar)
+    r_surge = client.post(
+        "/api/demo/crowd_surge",
+        json={"stop_id": "STP_MRT", "dest_stop_id": "STP_IND"},
+    )
     assert r_surge.status_code == 200
-    bsg = next(s for s in r_surge.json()["overview"]["stops"] if s["stop_id"] == "STP_BSG")
-    assert bsg["surge_rate"] >= 0.9
-    assert bsg["waiting_count"] >= 5
+    mrt = next(s for s in r_surge.json()["overview"]["stops"] if s["stop_id"] == "STP_MRT")
+    assert mrt["surge_rate"] >= 0.9
+    assert mrt["waiting_count"] >= 5
 
-    # Run 4-scenario Parallel Reality simulation
-    r_sim = client.post("/api/simulate-whatif", json={"target_stop_id": "STP_BSG"})
+    # Also verify a second stop (Silk Board) works without specifying dest_stop_id
+    r_surge_slk = client.post("/api/simulate-crowd-surge", json={"stop_id": "STP_SLK"})
+    assert r_surge_slk.status_code == 200
+    slk = next(s for s in r_surge_slk.json()["overview"]["stops"] if s["stop_id"] == "STP_SLK")
+    assert slk["waiting_count"] >= 5
+
+    # Run 4-scenario Parallel Reality simulation for the chosen stop
+    r_sim = client.post("/api/simulate-whatif", json={"target_stop_id": "STP_MRT"})
     assert r_sim.status_code == 200
     sims = r_sim.json()["simulations"]
     assert len(sims) == 4

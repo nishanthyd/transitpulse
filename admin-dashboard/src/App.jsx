@@ -32,6 +32,8 @@ export default function App() {
   const [wsLive, setWsLive] = useState(false);
   const [loading, setLoading] = useState(false);
   const [submittingId, setSubmittingId] = useState(null);
+  const [selectedStopId, setSelectedStopId] = useState("");
+  const [surgeDestStopId, setSurgeDestStopId] = useState("");
   const [toast, setToast] = useState(null);
   const [theme, setTheme] = useState(() => {
     try {
@@ -245,9 +247,35 @@ export default function App() {
       showToast(res.message);
       if (trigger === "ticket_mismatch" || trigger === "over_travel") {
         setActiveTab("trends");
-      } else if (trigger === "basavanagudi_surge" || trigger === "network_drop") {
+      } else if (trigger === "crowd_surge" || trigger === "network_drop") {
         setActiveTab("map");
       }
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSelectStop = (stopId) => {
+    setSelectedStopId(stopId);
+    const allStops = overview?.stops || [];
+    if (!surgeDestStopId || surgeDestStopId === stopId) {
+      const alt = allStops.find((s) => s.stop_id !== stopId);
+      if (alt) setSurgeDestStopId(alt.stop_id);
+    }
+  };
+
+  const handleCrowdSurge = async (stopId, destStopId) => {
+    if (!stopId) return;
+    setMenuOpen(false);
+    setLoading(true);
+    try {
+      const res = await adminApi.simulateCrowdSurge(stopId, destStopId || null);
+      applyFreshOverview(res.overview);
+      await fetchLiveState();
+      showToast(res.message);
+      setActiveTab("map");
     } catch (err) {
       showToast(err.message);
     } finally {
@@ -264,6 +292,14 @@ export default function App() {
   }
 
   const { kpis } = overview;
+  const stopList = overview.stops || [];
+  const effectiveOriginId =
+    stopList.find((s) => s.stop_id === selectedStopId)?.stop_id || stopList[0]?.stop_id || "";
+  const destCandidates = stopList.filter((s) => s.stop_id !== effectiveOriginId);
+  const effectiveDestId =
+    destCandidates.find((s) => s.stop_id === surgeDestStopId)?.stop_id ||
+    destCandidates[0]?.stop_id ||
+    "";
 
   return (
     <div className="app-root" data-theme={theme}>
@@ -312,10 +348,43 @@ export default function App() {
 
           {menuOpen && (
             <div className="dropdown-menu">
-              <button type="button" className="dropdown-item" onClick={() => handleDemo("basavanagudi_surge")}>
-                <Flame size={15} color="#d97706" />
-                Basavanagudi Crowd Surge
-              </button>
+              <div className="dropdown-surge-box" onClick={(e) => e.stopPropagation()}>
+                <span className="dropdown-surge-label">Crowd Surge Stop</span>
+                <select
+                  className="dropdown-select"
+                  value={effectiveOriginId}
+                  onChange={(e) => handleSelectStop(e.target.value)}
+                  aria-label="Select crowd surge stop"
+                >
+                  {stopList.map((s) => (
+                    <option key={s.stop_id} value={s.stop_id}>
+                      From: {s.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  className="dropdown-select"
+                  value={effectiveDestId}
+                  onChange={(e) => setSurgeDestStopId(e.target.value)}
+                  aria-label="Select crowd surge destination"
+                >
+                  {destCandidates.map((s) => (
+                    <option key={s.stop_id} value={s.stop_id}>
+                      To: {s.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="dropdown-item"
+                  style={{ fontWeight: 600 }}
+                  onClick={() => handleCrowdSurge(effectiveOriginId, effectiveDestId)}
+                >
+                  <Flame size={15} color="#d97706" />
+                  Simulate Crowd Surge
+                </button>
+              </div>
+              <div className="dropdown-divider" />
               <button type="button" className="dropdown-item" onClick={() => handleDemo("network_drop")}>
                 <WifiOff size={15} color="#e11d48" />
                 Drop Signal
@@ -387,6 +456,8 @@ export default function App() {
               onDecide={handleDecide}
               submittingId={submittingId}
               theme={theme}
+              selectedStopId={effectiveOriginId}
+              onSelectStop={handleSelectStop}
             />
           )}
 

@@ -46,6 +46,17 @@ export const adminApi = {
     request(`/api/simulate-whatif/apply/${simId}`, { method: "POST" }),
   resolveAlert: (alertId) =>
     request(`/api/alerts/${alertId}/resolve`, { method: "POST" }),
-  triggerDemo: (trigger) =>
-    request(`/api/demo/${trigger}`, { method: "POST" }),
+  triggerDemo: (trigger, body = null) =>
+    request(`/api/demo/${trigger}`, {
+      method: "POST",
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    }),
+  simulateCrowdSurge: (stopId, destStopId = null) =>
+    request("/api/demo/crowd_surge", {
+      method: "POST",
+      body: JSON.stringify({
+        stop_id: stopId,
+        ...(destStopId ? { dest_stop_id: destStopId } : {}),
+      }),
+    }),
 };

@@ -33,6 +33,8 @@ export default function CrowdPressureGraph({
   onDecide,
   submittingId,
   theme = "light",
+  selectedStopId = null,
+  onSelectStop = null,
 }) {
   // Show all PENDING recommendations directly from backend (newest first)
   const pendingRecs = recommendations.filter((r) => r.admin_decision === "PENDING");
@@ -156,8 +158,25 @@ export default function CrowdPressureGraph({
               ? "#f59e0b"
               : "#10b981";
 
+            const isSelectedStop = selectedStopId === stop.stop_id;
+
             return (
-              <g key={stop.stop_id}>
+              <g
+                key={stop.stop_id}
+                onClick={() => onSelectStop && onSelectStop(stop.stop_id)}
+                style={{ cursor: onSelectStop ? "pointer" : "default" }}
+              >
+                {isSelectedStop && (
+                  <circle
+                    cx={stop.graph_x}
+                    cy={stop.graph_y}
+                    r={radius + 9}
+                    fill="none"
+                    stroke={isDark ? "#38bdf8" : "#2563eb"}
+                    strokeWidth={2}
+                    strokeDasharray="4 3"
+                  />
+                )}
                 {isSurge && (
                   <circle
                     cx={stop.graph_x}
