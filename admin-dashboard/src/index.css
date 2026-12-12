@@ -355,32 +355,6 @@ button {
   background: var(--map-bg);
 }
 
-.metro-map-toggle {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 5;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--muted);
-  border-radius: 999px;
-  padding: 5px 12px;
-  font-size: 0.74rem;
-  font-weight: 600;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
-  transition: all 0.15s ease;
-}
-
-.metro-map-toggle:hover {
-  color: var(--text);
-}
-
-.metro-map-toggle.active {
-  border-color: #9333ea;
-  color: #7e22ce;
-  background: rgba(243, 232, 255, 0.92);
-}
-
 .drawer-card {
   background: var(--surface);
   border-radius: 18px;

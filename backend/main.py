@@ -159,11 +159,34 @@ async def locate_stop(payload: LocateRequest) -> dict:
 
 
 @app.get("/api/metro/check")
-async def check_metro_alternative(origin: str, dest: str) -> dict:
+async def check_metro_alternative(
+    origin: str,
+    dest: str,
+    include_even_if_uncrowded: bool = False,
+) -> dict:
     async with _db_lock:
         ps.ensure_db_initialized()
-        alt = metro_fallback.get_metro_alternative_from_db(origin, dest)
-        return {"available": bool(alt), "metro_alternative": alt}
+        crowded_alt = metro_fallback.get_metro_alternative_from_db(
+            origin,
+            dest,
+            include_even_if_uncrowded=False,
+        )
+        full_alt = (
+            crowded_alt
+            if crowded_alt is not None
+            else metro_fallback.get_metro_alternative_from_db(
+                origin,
+                dest,
+                include_even_if_uncrowded=True,
+            )
+        )
+        alt = full_alt if include_even_if_uncrowded else crowded_alt
+        return {
+            "available": bool(crowded_alt),
+            "crowded": bool(crowded_alt),
+            "metro_eligible": bool(full_alt),
+            "metro_alternative": alt,
+        }
 
 
 @app.post("/api/passenger/request")
@@ -225,6 +248,7 @@ async def board_bus(
 
 
 @app.post("/api/passenger/cancel/{request_id}")
+@app.post("/api/passenger/request/{request_id}/cancel")
 async def cancel_request(request_id: str) -> dict:
     async with _db_lock:
         try:

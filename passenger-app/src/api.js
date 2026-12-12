@@ -32,9 +32,11 @@ async function request(path, options = {}) {
 export const passengerApi = {
   getStops: () => request("/api/stops"),
   getLiveState: () => request("/api/live-state"),
-  checkMetro: (origin, dest) =>
+  checkMetro: (origin, dest, includeEvenIfUncrowded = false) =>
     request(
-      `/api/metro/check?origin=${encodeURIComponent(origin)}&dest=${encodeURIComponent(dest)}`
+      `/api/metro/check?origin=${encodeURIComponent(origin)}&dest=${encodeURIComponent(dest)}${
+        includeEvenIfUncrowded ? "&include_even_if_uncrowded=true" : ""
+      }`
     ),
   locateStop: (lat, lon) =>
     request("/api/passenger/locate", {
@@ -55,5 +57,5 @@ export const passengerApi = {
       body: JSON.stringify({ boarded: Boolean(boarded) }),
     }),
   cancelRequest: (requestId) =>
-    request(`/api/passenger/cancel/${requestId}`, { method: "POST" }),
+    request(`/api/passenger/request/${requestId}/cancel`, { method: "POST" }),
 };

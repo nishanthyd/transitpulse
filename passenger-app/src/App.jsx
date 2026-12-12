@@ -22,43 +22,124 @@ function formatStopwatch(totalSeconds) {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
-function MetroFallbackCard({ metro, onTakeMetro, loading }) {
+function MetroLineBadges({ metro }) {
+  const showSecond = metro.needs_interchange && metro.exit_line !== metro.board_line;
+  return (
+    <div className="metro-line-pills">
+      <span
+        className="metro-line-pill"
+        style={{ backgroundColor: metro.board_line_color || "#16a34a" }}
+      >
+        {metro.board_line}
+      </span>
+      {showSecond && (
+        <>
+          <span className="metro-line-arrow">→</span>
+          <span
+            className="metro-line-pill"
+            style={{ backgroundColor: metro.exit_line_color || "#9333ea" }}
+          >
+            {metro.exit_line}
+          </span>
+        </>
+      )}
+    </div>
+  );
+}
+
+function MetroStationTrail({ metro }) {
+  const stations = metro?.stations || [];
+  if (!stations.length) return null;
+  const interchangeIdx = metro.needs_interchange
+    ? stations.indexOf(metro.interchange)
+    : -1;
+
+  return (
+    <div className="metro-trail">
+      {stations.map((st, idx) => {
+        const isBoard = idx === 0;
+        const isExit = idx === stations.length - 1;
+        const isInterchange = idx === interchangeIdx;
+        const dotColor =
+          interchangeIdx >= 0 && idx > interchangeIdx
+            ? metro.exit_line_color || "#9333ea"
+            : metro.board_line_color || "#16a34a";
+
+        return (
+          <div key={`${st}-${idx}`} className="metro-trail-step">
+            <span
+              className={`metro-trail-dot ${
+                isBoard || isExit || isInterchange ? "major" : ""
+              }`}
+              style={{ borderColor: dotColor, backgroundColor: isBoard || isExit || isInterchange ? dotColor : "#ffffff" }}
+            />
+            <span className="metro-trail-name">
+              {st}
+              {isBoard && <span className="metro-step-tag">Board</span>}
+              {isInterchange && <span className="metro-step-tag interchange">Switch to {metro.exit_line}</span>}
+              {isExit && <span className="metro-step-tag exit">Get Off</span>}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function MetroFallbackCard({ metro, title, onTakeMetro, loading }) {
+  const [showStops, setShowStops] = useState(false);
   if (!metro) return null;
+
   return (
     <div className="metro-card">
       <div className="metro-card-head">
         <span className="metro-badge">
           <TrainFront size={13} />
-          Beat the Bus Crowd • Namma Metro Available
+          {title || (metro.crowded ? "Namma Metro Alternative Available" : "Namma Metro Route")}
         </span>
       </div>
 
+      <MetroLineBadges metro={metro} />
+
       <div className="metro-details">
         <div className="metro-row">
-          <span className="metro-label">Board at:</span>
-          <span className="metro-value">
-            {metro.board_station} ({metro.board_line})
-          </span>
+          <span className="metro-label">Walk / Board at:</span>
+          <span className="metro-value">{metro.board_station}</span>
         </div>
         {metro.needs_interchange && (
           <div className="metro-row">
             <span className="metro-label">Interchange:</span>
             <span className="metro-value">
-              Switch to {metro.exit_line} at {metro.interchange}
+              Change to {metro.exit_line} at {metro.interchange}
             </span>
           </div>
         )}
         <div className="metro-row">
-          <span className="metro-label">Exit at:</span>
+          <span className="metro-label">Get off at:</span>
           <span className="metro-value">{metro.exit_station}</span>
         </div>
         <div className="metro-row">
-          <span className="metro-label">Est. Time &amp; Fare:</span>
+          <span className="metro-label">Total Time &amp; Fare:</span>
           <span className="metro-value">
             ~{metro.eta_mins} mins • ₹{metro.fare}
           </span>
         </div>
       </div>
+
+      {Array.isArray(metro.stations) && metro.stations.length > 0 && (
+        <div>
+          <button
+            type="button"
+            className="metro-stops-toggle"
+            onClick={() => setShowStops((v) => !v)}
+          >
+            {showStops
+              ? "Hide station stops"
+              : `View station-by-station stops (${metro.stations.length})`}
+          </button>
+          {showStops && <MetroStationTrail metro={metro} />}
+        </div>
+      )}
 
       {onTakeMetro && (
         <button
@@ -67,7 +148,7 @@ function MetroFallbackCard({ metro, onTakeMetro, loading }) {
           onClick={onTakeMetro}
           disabled={loading}
         >
-          Taking Metro Instead
+          Take Metro Instead
         </button>
       )}
     </div>
@@ -89,6 +170,10 @@ export default function App() {
   const [notice, setNotice] = useState(null);
   const [error, setError] = useState(null);
   const [previewMetro, setPreviewMetro] = useState(null);
+  const [metroEligible, setMetroEligible] = useState(false);
+  const [compareMetroRoute, setCompareMetroRoute] = useState(null);
+  const [compareLoading, setCompareLoading] = useState(false);
+  const [metroGuide, setMetroGuide] = useState(null);
 
   const activeReqIdRef = useRef(null);
 
@@ -262,23 +347,52 @@ export default function App() {
   }, [clearSavedRequest, handleSnapshot, fetchLiveState]);
 
   useEffect(() => {
-    if (activeStatus || boardedMsg || !originStopId || !destStopId || originStopId === destStopId) {
+    setCompareMetroRoute(null);
+    if (
+      activeStatus ||
+      boardedMsg ||
+      metroGuide ||
+      !originStopId ||
+      !destStopId ||
+      originStopId === destStopId
+    ) {
       setPreviewMetro(null);
+      setMetroEligible(false);
       return;
     }
     let active = true;
     passengerApi
       .checkMetro(originStopId, destStopId)
       .then((res) => {
-        if (active) setPreviewMetro(res?.metro_alternative || null);
+        if (!active) return;
+        setPreviewMetro(res?.metro_alternative || null);
+        setMetroEligible(Boolean(res?.metro_eligible));
       })
       .catch(() => {
-        if (active) setPreviewMetro(null);
+        if (!active) return;
+        setPreviewMetro(null);
+        setMetroEligible(false);
       });
     return () => {
       active = false;
     };
-  }, [activeStatus, boardedMsg, originStopId, destStopId, stops]);
+  }, [activeStatus, boardedMsg, metroGuide, originStopId, destStopId, stops]);
+
+  const handleToggleCompareMetro = async () => {
+    if (compareMetroRoute) {
+      setCompareMetroRoute(null);
+      return;
+    }
+    setCompareLoading(true);
+    try {
+      const res = await passengerApi.checkMetro(originStopId, destStopId, true);
+      setCompareMetroRoute(res?.metro_alternative || null);
+    } catch {
+      setCompareMetroRoute(null);
+    } finally {
+      setCompareLoading(false);
+    }
+  };
 
   const handleOriginChange = (newOrigin) => {
     setOriginStopId(newOrigin);
@@ -405,20 +519,33 @@ export default function App() {
 
   const handleTakingMetroInstead = async () => {
     if (!activeStatus) return;
-    const metro = activeStatus.metro_alternative;
+    let metro = activeStatus.metro_alternative;
     setLoading(true);
     setError(null);
     try {
+      if (!metro && activeStatus.origin_stop_id && activeStatus.dest_stop_id) {
+        try {
+          const checkRes = await passengerApi.checkMetro(
+            activeStatus.origin_stop_id,
+            activeStatus.dest_stop_id,
+            true
+          );
+          metro = checkRes?.metro_alternative || null;
+        } catch {
+          // ignore
+        }
+      }
       await passengerApi.cancelRequest(activeStatus.request_id);
     } catch {
       // ignore if already reset
     } finally {
       clearSavedRequest();
-      setNotice(
-        metro
-          ? `Switched to Namma Metro (${metro.board_station} → ${metro.exit_station}). Have a safe trip!`
-          : "Switched to Namma Metro. Bus request cancelled."
-      );
+      setNotice(null);
+      if (metro) {
+        setMetroGuide(metro);
+      } else {
+        setNotice("Bus request cancelled. Switched to Namma Metro.");
+      }
       await fetchLiveState();
       setLoading(false);
     }
@@ -458,7 +585,68 @@ export default function App() {
       {error && <div className="error-pill">{error}</div>}
       {notice && <div className="notice-pill">{notice}</div>}
 
-      {boardedMsg ? (
+      {metroGuide ? (
+        <div className="metro-guide-screen">
+          <div className="metro-card">
+            <div className="metro-card-head">
+              <span className="metro-badge">
+                <TrainFront size={14} />
+                Metro Trip Guide
+              </span>
+              <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "#059669" }}>
+                Bus Request Cancelled
+              </span>
+            </div>
+
+            <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#0f172a" }}>
+              {metroGuide.board_station} → {metroGuide.exit_station}
+            </div>
+
+            <MetroLineBadges metro={metroGuide} />
+
+            <div className="metro-details">
+              <div className="metro-row">
+                <span className="metro-label">Walk / Board at:</span>
+                <span className="metro-value">{metroGuide.board_station}</span>
+              </div>
+              {metroGuide.needs_interchange && (
+                <div className="metro-row">
+                  <span className="metro-label">Interchange:</span>
+                  <span className="metro-value">
+                    Change to {metroGuide.exit_line} at {metroGuide.interchange}
+                  </span>
+                </div>
+              )}
+              <div className="metro-row">
+                <span className="metro-label">Get off at:</span>
+                <span className="metro-value">{metroGuide.exit_station}</span>
+              </div>
+              <div className="metro-row">
+                <span className="metro-label">Total Time &amp; Fare:</span>
+                <span className="metro-value">
+                  ~{metroGuide.eta_mins} mins • ₹{metroGuide.fare}
+                </span>
+              </div>
+            </div>
+
+            <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "#64748b", marginTop: 4 }}>
+              STATION-BY-STATION GUIDE ({metroGuide.station_count} stops)
+            </div>
+            <MetroStationTrail metro={metroGuide} />
+
+            <button
+              type="button"
+              className="cta-btn"
+              onClick={() => {
+                setMetroGuide(null);
+                setNotice(null);
+              }}
+            >
+              Done • Back to Bus Request
+            </button>
+          </div>
+        </div>
+      ) : boardedMsg ? (
         <div className="card" style={{ textAlign: "center", padding: "28px 20px" }}>
           <TicketCheck size={44} color="#059669" style={{ margin: "0 auto" }} />
           <div style={{ fontSize: "1.18rem", fontWeight: 700 }}>You're On Board</div>
@@ -709,8 +897,39 @@ export default function App() {
           </button>
         </form>
       )}
-      {!activeStatus && !boardedMsg && previewMetro && (
-        <MetroFallbackCard metro={previewMetro} />
+      {!metroGuide && !activeStatus && !boardedMsg && (
+        <>
+          {previewMetro ? (
+            <MetroFallbackCard
+              metro={previewMetro}
+              title="Namma Metro Alternative Available"
+            />
+          ) : (
+            metroEligible && (
+              <div className="compare-metro-wrap">
+                <button
+                  type="button"
+                  className="compare-metro-link"
+                  onClick={handleToggleCompareMetro}
+                  disabled={compareLoading}
+                >
+                  <TrainFront size={14} />
+                  {compareLoading
+                    ? "Checking Metro..."
+                    : compareMetroRoute
+                    ? "Hide Metro Route"
+                    : "Compare Metro Route"}
+                </button>
+                {compareMetroRoute && (
+                  <MetroFallbackCard
+                    metro={compareMetroRoute}
+                    title="Compare Namma Metro Route"
+                  />
+                )}
+              </div>
+            )
+          )}
+        </>
       )}
     </div>
   );

@@ -136,9 +136,19 @@ def calculate_bmrcl_fare(station_count: int) -> int:
     return 60
 
 
-def _hops_on_line(line_name: str, start_station: str, end_station: str) -> int:
+def _station_sequence_on_line(line_name: str, start_station: str, end_station: str) -> List[str]:
     stations = _LINE_STATIONS[line_name]
-    return abs(stations.index(start_station) - stations.index(end_station))
+    i1 = stations.index(start_station)
+    i2 = stations.index(end_station)
+    if i1 <= i2:
+        return stations[i1 : i2 + 1]
+    return list(reversed(stations[i2 : i1 + 1]))
+
+
+def _line_color_meta(line_name: str) -> Dict[str, str]:
+    if "Purple" in line_name:
+        return {"name": "Purple Line", "short": "Purple", "hex": "#9333ea"}
+    return {"name": "Green Line", "short": "Green", "hex": "#16a34a"}
 
 
 def _compute_metro_trip(origin_stop_id: str, dest_stop_id: str) -> Optional[Dict[str, Any]]:
@@ -154,9 +164,9 @@ def _compute_metro_trip(origin_stop_id: str, dest_stop_id: str) -> Optional[Dict
 
     shared_lines = [ln for ln in orig_meta["lines"] if ln in dest_meta["lines"]]
     if shared_lines:
-        # Prefer the non-interchange station's line (or Purple/Green directly)
         chosen_line = shared_lines[0]
-        hops = _hops_on_line(chosen_line, board_station, exit_station)
+        station_list = _station_sequence_on_line(chosen_line, board_station, exit_station)
+        hops = len(station_list) - 1
         needs_interchange = False
         board_line = chosen_line
         exit_line = chosen_line
@@ -165,9 +175,10 @@ def _compute_metro_trip(origin_stop_id: str, dest_stop_id: str) -> Optional[Dict
     else:
         board_line = orig_meta["lines"][0]
         exit_line = dest_meta["lines"][0]
-        hops = _hops_on_line(board_line, board_station, INTERCHANGE_STATION) + _hops_on_line(
-            exit_line, INTERCHANGE_STATION, exit_station
-        )
+        first_leg = _station_sequence_on_line(board_line, board_station, INTERCHANGE_STATION)
+        second_leg = _station_sequence_on_line(exit_line, INTERCHANGE_STATION, exit_station)
+        station_list = first_leg + second_leg[1:]
+        hops = (len(first_leg) - 1) + (len(second_leg) - 1)
         needs_interchange = True
         interchange_station = INTERCHANGE_STATION
         short_board = board_line.replace(" Line", "")
@@ -176,15 +187,20 @@ def _compute_metro_trip(origin_stop_id: str, dest_stop_id: str) -> Optional[Dict
 
     eta_mins = max(3, int(round(hops * 2.5 + (4.0 if needs_interchange else 0.0))))
     fare = calculate_bmrcl_fare(hops)
+    b_color = _line_color_meta(board_line)
+    e_color = _line_color_meta(exit_line)
 
     return {
         "board_station": board_station,
         "board_line": board_line,
+        "board_line_color": b_color["hex"],
         "exit_station": exit_station,
         "exit_line": exit_line,
+        "exit_line_color": e_color["hex"],
         "interchange": interchange_station,
         "needs_interchange": needs_interchange,
         "line_summary": line_summary,
+        "stations": station_list,
         "station_count": hops,
         "eta_mins": eta_mins,
         "fare": fare,
@@ -229,13 +245,13 @@ def get_metro_alternative(
     buses: List[Dict[str, Any]],
     routes: List[Dict[str, Any]],
     waiting_count_on_corridor: int = 0,
+    include_even_if_uncrowded: bool = False,
 ) -> Optional[Dict[str, Any]]:
     """
-    Return a Namma Metro Green/Purple Line alternative ONLY when:
+    Return a Namma Metro Green/Purple Line alternative when:
       1) Both origin and destination map to Green/Purple Line stations, AND
-      2) Direct corridor buses are crowded (avg occupancy >= 80% OR avg free seats <= 12)
-         OR >= 3 passengers are waiting on that corridor.
-    Returns None when buses have comfortable capacity.
+      2) Direct corridor buses are crowded (avg occupancy >= 70% OR avg free seats <= 18)
+         OR >= 2 passengers are waiting on that corridor (unless include_even_if_uncrowded=True).
     """
     trip = _compute_metro_trip(origin_stop_id, dest_stop_id)
     if not trip:
@@ -268,20 +284,21 @@ def get_metro_alternative(
             free_list.append(max(0, cap - occ))
         avg_occ = sum(occ_ratios) / len(occ_ratios)
         avg_free = sum(free_list) / len(free_list)
-        if avg_occ >= 0.80 or avg_free <= 12.0:
+        if avg_occ >= 0.70 or avg_free <= 18.0:
             is_crowded = True
             crowd_reason = f"Corridor buses at {int(round(avg_occ * 100))}% occupancy"
 
-    if not is_crowded and int(waiting_count_on_corridor or 0) >= 3:
+    if not is_crowded and int(waiting_count_on_corridor or 0) >= 2:
         is_crowded = True
         crowd_reason = f"{int(waiting_count_on_corridor)} riders waiting on this corridor"
 
-    if not is_crowded:
+    if not is_crowded and not include_even_if_uncrowded:
         return None
 
     return {
         **trip,
-        "crowd_reason": crowd_reason,
+        "crowded": is_crowded,
+        "crowd_reason": crowd_reason or "Metro route comparison",
     }
 
 
@@ -289,6 +306,7 @@ def get_metro_alternative_from_db(
     origin_stop_id: str,
     dest_stop_id: str,
     db_path: str = DEFAULT_DB_PATH,
+    include_even_if_uncrowded: bool = False,
 ) -> Optional[Dict[str, Any]]:
     """Query live buses, routes, and corridor queue count from SQLite and evaluate Metro fallback."""
     if not STOP_TO_METRO.get(origin_stop_id) or not STOP_TO_METRO.get(dest_stop_id):
@@ -317,4 +335,5 @@ def get_metro_alternative_from_db(
         buses=buses,
         routes=routes,
         waiting_count_on_corridor=waiting_cnt,
+        include_even_if_uncrowded=include_even_if_uncrowded,
     )

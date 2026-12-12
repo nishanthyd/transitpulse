@@ -41,7 +41,6 @@ export default function CrowdPressureGraph({
   const [selectedBusId, setSelectedBusId] = useState(
     pendingRecs[0]?.bus_id || buses[0]?.bus_id || null
   );
-  const [showMetroLines, setShowMetroLines] = useState(false);
   const lastTopRecRef = useRef(null);
 
   // Automatically highlight newly arrived PENDING recommendation on the map
@@ -67,12 +66,6 @@ export default function CrowdPressureGraph({
   const pastPts = pastIds.length > 1 ? buildPolylinePoints(pastIds, stopMap) : "";
   const expectedPts = expectedIds.length > 1 ? buildPolylinePoints(expectedIds, stopMap) : "";
   const proposedPts = proposedIds.length > 1 ? buildPolylinePoints(proposedIds, stopMap) : "";
-  const purpleMetroPts = showMetroLines
-    ? buildPolylinePoints(["STP_MAJ", "STP_IND"], stopMap)
-    : "";
-  const greenMetroPts = showMetroLines
-    ? buildPolylinePoints(["STP_MAJ", "STP_BSG", "STP_JYN", "STP_BSK"], stopMap)
-    : "";
 
   const isDark = theme === "dark";
   const gridColor = isDark ? "#1e293b" : "#e2e8f0";
@@ -83,15 +76,7 @@ export default function CrowdPressureGraph({
   return (
     <div className="map-stage">
       {/* 70% Full-Bleed Map Canvas */}
-      <div className="map-frame" style={{ position: "relative" }}>
-        <button
-          type="button"
-          className={`metro-map-toggle ${showMetroLines ? "active" : ""}`}
-          aria-pressed={showMetroLines}
-          onClick={() => setShowMetroLines((prev) => !prev)}
-        >
-          Show Metro Lines
-        </button>
+      <div className="map-frame">
         <svg
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
           className="map-svg-bg"
@@ -123,32 +108,6 @@ export default function CrowdPressureGraph({
               />
             );
           })}
-
-          {/* Optional Namma Metro Reference Lines (Off by Default) */}
-          {showMetroLines && purpleMetroPts && (
-            <polyline
-              points={purpleMetroPts}
-              fill="none"
-              stroke="#9333ea"
-              strokeWidth={3.5}
-              strokeOpacity={0.55}
-              strokeDasharray="6 5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          )}
-          {showMetroLines && greenMetroPts && (
-            <polyline
-              points={greenMetroPts}
-              fill="none"
-              stroke="#16a34a"
-              strokeWidth={3.5}
-              strokeOpacity={0.55}
-              strokeDasharray="6 5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          )}
 
           {/* Route Path Overlays */}
           {pastPts && (
