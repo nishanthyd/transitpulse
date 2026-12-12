@@ -35,6 +35,10 @@ class WhatIfRequest(BaseModel):
     target_stop_id: str = "STP_BSG"
 
 
+class BoardConfirmRequest(BaseModel):
+    boarded: bool = True
+
+
 class CrowdSurgeRequest(BaseModel):
     stop_id: Optional[str] = None
     dest_stop_id: Optional[str] = None
@@ -186,12 +190,25 @@ async def get_status(request_id: str) -> dict:
 
 
 @app.post("/api/passenger/board/{request_id}")
-async def board_bus(request_id: str) -> dict:
+@app.post("/api/passenger/request/{request_id}/board")
+@app.post("/api/passenger/request/{request_id}/confirm-boarding")
+async def board_bus(
+    request_id: str,
+    payload: Optional[BoardConfirmRequest] = Body(default=None),
+) -> dict:
+    boarded = payload.boarded if payload is not None else True
     async with _db_lock:
         try:
-            result = ps.board_passenger(request_id)
-            admin_engine.reconcile_sensors_and_tickets()
-            admin_engine.refresh_pending_corridor_recommendations()
+            result = ps.board_passenger(request_id, boarded=boarded)
+            if not boarded:
+                admin_engine.create_immediate_passenger_recommendation(
+                    origin_stop_id=result["origin_stop_id"],
+                    dest_stop_id=result["dest_stop_id"],
+                    priority_type=result["priority_type"],
+                )
+            else:
+                admin_engine.reconcile_sensors_and_tickets()
+                admin_engine.refresh_pending_corridor_recommendations()
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
     await broadcast_live()

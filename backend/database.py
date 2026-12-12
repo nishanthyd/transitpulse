@@ -114,7 +114,7 @@ def init_db(db_path: str = DEFAULT_DB_PATH, reset: bool = True) -> None:
                 requested_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 wait_seconds INTEGER DEFAULT 0,
                 priority_score REAL DEFAULT 0.0,
-                status TEXT DEFAULT 'WAITING' CHECK (status IN ('WAITING', 'DISPATCHED', 'BOARDED', 'COMPLETED')),
+                status TEXT DEFAULT 'WAITING' CHECK (status IN ('WAITING', 'DISPATCHED', 'ARRIVED', 'BOARDED', 'COMPLETED')),
                 assigned_bus_id TEXT REFERENCES buses(bus_id)
             );
 
@@ -228,7 +228,7 @@ def ensure_bus_columns(conn: sqlite3.Connection) -> None:
     pr_meta = conn.execute(
         "SELECT sql FROM sqlite_master WHERE type='table' AND name='passenger_requests';"
     ).fetchone()
-    if pr_meta and "'DISPATCHED'" not in (pr_meta["sql"] or ""):
+    if pr_meta and ("'DISPATCHED'" not in (pr_meta["sql"] or "") or "'ARRIVED'" not in (pr_meta["sql"] or "")):
         conn.executescript(
             """
             PRAGMA foreign_keys = OFF;
@@ -243,7 +243,7 @@ def ensure_bus_columns(conn: sqlite3.Connection) -> None:
                 requested_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 wait_seconds INTEGER DEFAULT 0,
                 priority_score REAL DEFAULT 0.0,
-                status TEXT DEFAULT 'WAITING' CHECK (status IN ('WAITING', 'DISPATCHED', 'BOARDED', 'COMPLETED')),
+                status TEXT DEFAULT 'WAITING' CHECK (status IN ('WAITING', 'DISPATCHED', 'ARRIVED', 'BOARDED', 'COMPLETED')),
                 assigned_bus_id TEXT REFERENCES buses(bus_id)
             );
             INSERT INTO passenger_requests_new

@@ -50,9 +50,12 @@ export default function TicketsAndTrends({
     ...sortedStops.map((s) => Number(s.waiting_count || 0))
   );
 
-  // Card 2: Active Queue Breakdown by Rider Tier (WAITING + DISPATCHED)
+  // Card 2: Active Queue Breakdown by Rider Tier (WAITING + DISPATCHED + ARRIVED)
   const activeRiders = (passengerRequests || []).filter(
-    (r) => r.status === "WAITING" || r.status === "DISPATCHED"
+    (r) =>
+      r.status === "WAITING" ||
+      r.status === "DISPATCHED" ||
+      r.status === "ARRIVED"
   );
   const totalActive = activeRiders.length;
   const avgWaitMin =

@@ -162,6 +162,14 @@ class AdminMLEngine:
                 if prog >= 1.0:
                     prog = 0.0
                     arrived_stop = next_id
+                    conn.execute(
+                        """
+                        UPDATE passenger_requests
+                        SET status = 'ARRIVED'
+                        WHERE assigned_bus_id = ? AND origin_stop_id = ? AND status = 'DISPATCHED';
+                        """,
+                        (b["bus_id"], arrived_stop),
+                    )
                     if arrived_stop not in past:
                         past.append(arrived_stop)
                     if len(past) > 5:
@@ -180,7 +188,7 @@ class AdminMLEngine:
                             """
                             UPDATE passenger_requests
                             SET status = 'COMPLETED'
-                            WHERE assigned_bus_id = ? AND status IN ('WAITING', 'DISPATCHED');
+                            WHERE assigned_bus_id = ? AND status IN ('WAITING', 'DISPATCHED', 'ARRIVED', 'BOARDED');
                             """,
                             (b["bus_id"],),
                         )
@@ -191,7 +199,7 @@ class AdminMLEngine:
                                 SELECT COUNT(*)
                                 FROM passenger_requests pr
                                 WHERE pr.origin_stop_id = stops.stop_id
-                                  AND pr.status IN ('WAITING', 'DISPATCHED')
+                                  AND pr.status IN ('WAITING', 'DISPATCHED', 'ARRIVED')
                             );
                             """
                         )
@@ -554,7 +562,7 @@ class AdminMLEngine:
             """
             SELECT priority_type, wait_seconds
             FROM passenger_requests
-            WHERE origin_stop_id = ? AND dest_stop_id = ? AND status IN ('WAITING', 'DISPATCHED');
+            WHERE origin_stop_id = ? AND dest_stop_id = ? AND status IN ('WAITING', 'DISPATCHED', 'ARRIVED');
             """,
             (origin_stop_id, dest_stop_id),
         ).fetchall()
@@ -697,7 +705,7 @@ class AdminMLEngine:
                 for w in conn.execute(
                     """
                     SELECT * FROM passenger_requests
-                    WHERE origin_stop_id = ? AND dest_stop_id = ? AND status IN ('WAITING', 'DISPATCHED');
+                    WHERE origin_stop_id = ? AND dest_stop_id = ? AND status IN ('WAITING', 'DISPATCHED', 'ARRIVED');
                     """,
                     (origin_stop_id, dest_stop_id),
                 ).fetchall()
@@ -942,22 +950,27 @@ class AdminMLEngine:
                 dest_name = stop_names.get(dest_stop_id, dest_stop_id)
                 new_route_name = f"Special: {origin_name} → {dest_name}"
 
-                # Mark matching waiting riders on this approved corridor as DISPATCHED to this bus
+                # Mark matching waiting riders on this approved corridor as DISPATCHED (or ARRIVED if already at pickup)
                 pax_rows = []
+                new_pax_status = (
+                    "ARRIVED"
+                    if (curr_stop == origin_stop_id and len(bus_stops) > 1)
+                    else "DISPATCHED"
+                )
                 if origin_stop_id and dest_stop_id:
                     conn.execute(
                         """
                         UPDATE passenger_requests
-                        SET status = 'DISPATCHED', assigned_bus_id = ?
-                        WHERE origin_stop_id = ? AND dest_stop_id = ? AND status IN ('WAITING', 'DISPATCHED');
+                        SET status = ?, assigned_bus_id = ?
+                        WHERE origin_stop_id = ? AND dest_stop_id = ? AND status IN ('WAITING', 'DISPATCHED', 'ARRIVED');
                         """,
-                        (rec["bus_id"], origin_stop_id, dest_stop_id),
+                        (new_pax_status, rec["bus_id"], origin_stop_id, dest_stop_id),
                     )
                     pax_rows = conn.execute(
                         """
                         SELECT priority_type
                         FROM passenger_requests
-                        WHERE origin_stop_id = ? AND dest_stop_id = ? AND status IN ('WAITING', 'DISPATCHED');
+                        WHERE origin_stop_id = ? AND dest_stop_id = ? AND status IN ('WAITING', 'DISPATCHED', 'ARRIVED');
                         """,
                         (origin_stop_id, dest_stop_id),
                     ).fetchall()
@@ -1460,7 +1473,7 @@ class AdminMLEngine:
                        COALESCE(AVG(pr.wait_seconds), 0.0) AS avg_wait_sec
                 FROM stops s
                 LEFT JOIN passenger_requests pr
-                    ON pr.origin_stop_id = s.stop_id AND pr.status IN ('WAITING', 'DISPATCHED')
+                    ON pr.origin_stop_id = s.stop_id AND pr.status IN ('WAITING', 'DISPATCHED', 'ARRIVED')
                 GROUP BY s.stop_id
                 ORDER BY urgency_score DESC, s.waiting_count DESC;
                 """
@@ -1644,7 +1657,7 @@ class AdminMLEngine:
                 SELECT request_id, priority_type, origin_stop_id, dest_stop_id,
                        wait_seconds, status, assigned_bus_id
                 FROM passenger_requests
-                WHERE status IN ('WAITING', 'DISPATCHED');
+                WHERE status IN ('WAITING', 'DISPATCHED', 'ARRIVED');
                 """
             ).fetchall()
             total_waiting = len(waiting_rows)

@@ -45,6 +45,11 @@ export const passengerApi = {
   getStatus: (requestId) => request(`/api/passenger/status/${requestId}`),
   boardBus: (requestId) =>
     request(`/api/passenger/board/${requestId}`, { method: "POST" }),
+  confirmBoarding: (requestId, boarded) =>
+    request(`/api/passenger/request/${requestId}/board`, {
+      method: "POST",
+      body: JSON.stringify({ boarded: Boolean(boarded) }),
+    }),
   cancelRequest: (requestId) =>
     request(`/api/passenger/cancel/${requestId}`, { method: "POST" }),
 };

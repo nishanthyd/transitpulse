@@ -64,19 +64,34 @@ export default function App() {
       const reqId = activeReqIdRef.current;
       if (!reqId) return;
 
-      if (Array.isArray(snap.passenger_requests)) {
-        const stillWaiting = snap.passenger_requests.some((r) => r.request_id === reqId);
-        if (!stillWaiting) {
-          clearSavedRequest();
-          return;
-        }
+      const liveReq = Array.isArray(snap.passenger_requests)
+        ? snap.passenger_requests.find((r) => r.request_id === reqId)
+        : null;
+
+      if (liveReq) {
+        setActiveStatus((prev) => ({
+          ...(prev || {}),
+          ...liveReq,
+        }));
+        return;
       }
 
       passengerApi
         .getStatus(reqId)
         .then((st) => {
-          if (st.status === "WAITING" || st.status === "DISPATCHED") {
-            setActiveStatus({ ...st });
+          if (
+            st.status === "WAITING" ||
+            st.status === "DISPATCHED" ||
+            st.status === "ARRIVED" ||
+            st.status === "BOARDED"
+          ) {
+            setActiveStatus((prev) => ({ ...(prev || {}), ...st }));
+          } else if (st.status === "COMPLETED") {
+            setActiveStatus((prev) =>
+              prev?.status === "BOARDED"
+                ? { ...prev, status: "BOARDED" }
+                : null
+            );
           } else {
             clearSavedRequest();
           }
@@ -118,7 +133,12 @@ export default function App() {
         passengerApi
           .getStatus(savedId)
           .then((st) => {
-            if (st.status === "WAITING" || st.status === "DISPATCHED") {
+            if (
+              st.status === "WAITING" ||
+              st.status === "DISPATCHED" ||
+              st.status === "ARRIVED" ||
+              st.status === "BOARDED"
+            ) {
               activeReqIdRef.current = st.request_id;
               setActiveStatus({ ...st });
             } else {
@@ -265,17 +285,47 @@ export default function App() {
     }
   };
 
-  const handleBoardBus = async () => {
+  const handleConfirmBoarding = async (boarded) => {
     if (!activeStatus) return;
     setLoading(true);
     setError(null);
     try {
-      const res = await passengerApi.boardBus(activeStatus.request_id);
-      clearSavedRequest();
-      setBoardedMsg(`Boarded Bus ${res.reg_no}. Have a safe trip!`);
+      const res = await passengerApi.confirmBoarding(activeStatus.request_id, boarded);
+      if (boarded) {
+        const busNum =
+          res.assigned_bus_number ||
+          res.reg_no ||
+          activeStatus.assigned_bus_number ||
+          activeStatus.incoming_bus?.reg_no ||
+          "BMTC Bus";
+        setActiveStatus((prev) =>
+          prev
+            ? {
+                ...prev,
+                status: "BOARDED",
+                assigned_bus_number: busNum,
+                bus_at_pickup: false,
+              }
+            : null
+        );
+      } else {
+        setActiveStatus((prev) =>
+          prev
+            ? {
+                ...prev,
+                status: "WAITING",
+                assigned_bus_id: null,
+                assigned_bus_number: null,
+                bus_at_pickup: false,
+              }
+            : null
+        );
+        setNotice("You're still in the queue for the next bus.");
+      }
       await fetchLiveState();
-    } catch {
-      clearSavedRequest();
+    } catch (err) {
+      setError(err.message || "Could not update boarding status.");
+      await fetchLiveState();
     } finally {
       setLoading(false);
     }
@@ -332,53 +382,164 @@ export default function App() {
           </button>
         </div>
       ) : activeStatus ? (
-        <>
-          <div className="timer-card">
-            <div className="timer-stop-label">
-              Waiting at {activeStatus.origin_name} → {activeStatus.dest_name}
-            </div>
-            <div className="timer-digits">{formatStopwatch(activeStatus.wait_seconds)}</div>
-            <div className="status-line">
-              #{activeStatus.queue_position} in Line •{" "}
-              {PRIORITY_TEXT[activeStatus.priority_type] || "Standard Queue"}
-              {activeStatus.status === "DISPATCHED" ? " • Bus Dispatched" : ""}
-            </div>
-          </div>
+        (() => {
+          const busLabel =
+            activeStatus.assigned_bus_number ||
+            activeStatus.incoming_bus?.reg_no ||
+            "BMTC Bus";
+          const liveEta =
+            activeStatus.eta_minutes ??
+            activeStatus.incoming_bus?.eta_minutes ??
+            3;
+          const isArrived =
+            activeStatus.status === "ARRIVED" ||
+            (activeStatus.status === "DISPATCHED" && Boolean(activeStatus.bus_at_pickup));
 
-          <div className="bus-eta-card">
-            <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "#64748b" }}>
-              INCOMING BUS
-            </div>
-            <div style={{ fontSize: "1rem", fontWeight: 700, color: "#0f172a" }}>
-              Next Bus: {activeStatus.incoming_bus.reg_no} arriving in ~
-              {activeStatus.incoming_bus.eta_minutes} min (
-              {activeStatus.incoming_bus.available_seats} seats free)
-            </div>
-            <div style={{ fontSize: "0.82rem", color: "#64748b" }}>
-              Route {activeStatus.incoming_bus.route_code}
-            </div>
-          </div>
+          if (activeStatus.status === "BOARDED") {
+            return (
+              <div className="onboard-card">
+                <TicketCheck size={44} color="#059669" style={{ margin: "0 auto" }} />
+                <span className="status-badge-green">ON BOARD</span>
+                <div style={{ fontSize: "1.18rem", fontWeight: 700, color: "#0f172a" }}>
+                  Onboard Bus {busLabel} → Heading to {activeStatus.dest_name}
+                </div>
+                <div style={{ fontSize: "0.9rem", color: "#475569" }}>
+                  Picked up from {activeStatus.origin_name}. Have a safe trip!
+                </div>
+                <button
+                  type="button"
+                  className="cta-btn"
+                  onClick={() => {
+                    clearSavedRequest();
+                    setBoardedMsg(null);
+                    setNotice(null);
+                  }}
+                >
+                  Finish Ride / New Request
+                </button>
+              </div>
+            );
+          }
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <button
-              type="button"
-              className="btn-board"
-              onClick={handleBoardBus}
-              disabled={loading}
-            >
-              <TicketCheck size={18} />
-              Board Bus
-            </button>
-            <button
-              type="button"
-              className="btn-cancel"
-              onClick={handleCancelRequest}
-              disabled={loading}
-            >
-              Cancel Request
-            </button>
-          </div>
-        </>
+          if (isArrived) {
+            return (
+              <>
+                <div className="arrived-card">
+                  <span className="status-badge-green">BUS ARRIVED</span>
+                  <div style={{ fontSize: "1.18rem", fontWeight: 700, color: "#0f172a" }}>
+                    Bus {busLabel} has arrived at {activeStatus.origin_name}!
+                  </div>
+                  <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "#334155" }}>
+                    Did you board this bus?
+                  </div>
+                  <div className="timer-stop-label">
+                    Destination: {activeStatus.dest_name}
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  <button
+                    type="button"
+                    className="btn-board"
+                    onClick={() => handleConfirmBoarding(true)}
+                    disabled={loading}
+                  >
+                    <TicketCheck size={18} />
+                    Yes, I Boarded
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-cancel"
+                    onClick={() => handleConfirmBoarding(false)}
+                    disabled={loading}
+                  >
+                    No, Still Waiting
+                  </button>
+                </div>
+              </>
+            );
+          }
+
+          if (activeStatus.status === "DISPATCHED") {
+            return (
+              <>
+                <div className="dispatched-card">
+                  <div className="dispatched-top">
+                    <span className="status-badge-green">BUS DISPATCHED</span>
+                    <span className="dispatched-timer">
+                      {formatStopwatch(activeStatus.wait_seconds)}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: "1.22rem", fontWeight: 800, color: "#0f172a" }}>
+                    Bus {busLabel} Dispatched!
+                  </div>
+                  <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "#047857" }}>
+                    Heading to {activeStatus.origin_name} • Live ETA: ~{liveEta} min
+                  </div>
+                  <div className="timer-stop-label" style={{ marginTop: 4 }}>
+                    {activeStatus.origin_name} → {activeStatus.dest_name}
+                  </div>
+                  <div className="status-line" style={{ marginTop: 4 }}>
+                    #{activeStatus.queue_position || 1} in Line •{" "}
+                    {PRIORITY_TEXT[activeStatus.priority_type] || "Standard Queue"}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  className="btn-cancel"
+                  onClick={handleCancelRequest}
+                  disabled={loading}
+                >
+                  Cancel Request
+                </button>
+              </>
+            );
+          }
+
+          return (
+            <>
+              <div className="timer-card">
+                <div className="timer-stop-label">
+                  Waiting at {activeStatus.origin_name} → {activeStatus.dest_name}
+                </div>
+                <div className="timer-digits">{formatStopwatch(activeStatus.wait_seconds)}</div>
+                <div style={{ fontSize: "0.88rem", fontWeight: 600, color: "#475569" }}>
+                  Searching for best bus...
+                </div>
+                <div className="status-line">
+                  #{activeStatus.queue_position || 1} in Line •{" "}
+                  {PRIORITY_TEXT[activeStatus.priority_type] || "Standard Queue"}
+                </div>
+              </div>
+
+              {activeStatus.incoming_bus && (
+                <div className="bus-eta-card">
+                  <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "#64748b" }}>
+                    NEAREST SCHEDULED BUS
+                  </div>
+                  <div style={{ fontSize: "1rem", fontWeight: 700, color: "#0f172a" }}>
+                    Bus {activeStatus.incoming_bus.reg_no} arriving in ~
+                    {activeStatus.incoming_bus.eta_minutes} min (
+                    {activeStatus.incoming_bus.available_seats} seats free)
+                  </div>
+                  <div style={{ fontSize: "0.82rem", color: "#64748b" }}>
+                    Route {activeStatus.incoming_bus.route_code}
+                  </div>
+                </div>
+              )}
+
+              <button
+                type="button"
+                className="btn-cancel"
+                onClick={handleCancelRequest}
+                disabled={loading}
+              >
+                Cancel Request
+              </button>
+            </>
+          );
+        })()
       ) : (
         <form className="card" onSubmit={handleRequestBus}>
           <div>
