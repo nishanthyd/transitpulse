@@ -87,7 +87,7 @@ function MetroStationTrail({ metro, lang, t }) {
           interchangeIdx >= 0 && idx > interchangeIdx
             ? String(metro.exit_line || "").toLowerCase().includes("purple")
             : String(metro.board_line || "").toLowerCase().includes("purple");
-        const dotColor = usePurple ? "#c084fc" : "#34d399";
+        const dotColor = usePurple ? "#9333ea" : "#16a34a";
 
         return (
           <div key={`${st}-${idx}`} className="metro-trail-step">
@@ -687,7 +687,10 @@ export default function App() {
   );
 
   return (
-    <div className={`mobile-frame ${showBottomDock ? "has-bottom-metro" : ""}`}>
+    <div
+      className={`mobile-frame ${showBottomDock ? "has-bottom-metro" : ""}`}
+      data-theme={theme}
+    >
       {showLoginScreen ? (
         <div className="login-shell">
           <header className="header-bar">
@@ -805,14 +808,24 @@ export default function App() {
               {formatStopName(metroPageData.exit_station, lang)}
             </div>
             <div className="metro-summary-meta">
-              <span
-                className={`metro-line-pill ${
-                  metroPageData.needs_interchange
-                    ? "interchange"
-                    : lineClassFor(metroPageData.board_line)
-                }`}
-              >
-                {formatLineSummary(metroPageData, lang)}
+              <span className="metro-line-pill">
+                <span
+                  className={`metro-dot ${
+                    String(metroPageData.board_line || "").toLowerCase().includes("purple")
+                      ? "purple"
+                      : "green"
+                  }`}
+                />
+                {metroPageData.needs_interchange && (
+                  <span
+                    className={`metro-dot ${
+                      String(metroPageData.exit_line || "").toLowerCase().includes("purple")
+                        ? "purple"
+                        : "green"
+                    }`}
+                  />
+                )}
+                <span>{formatLineSummary(metroPageData, lang)}</span>
               </span>
               <span className="metro-summary-fare">
                 ~{metroPageData.eta_mins} {t("minsWord")} • ₹{metroPageData.fare}

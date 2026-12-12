@@ -268,11 +268,11 @@ button {
 .occ-pill {
   width: 100%;
   padding: 10px 6px;
-  border-radius: 11px;
+  border-radius: 10px;
   border: 1.5px solid var(--border);
   background: var(--subtle);
   color: var(--text);
-  font-size: 0.82rem;
+  font-size: 13px;
   font-weight: 600;
   text-align: center;
   white-space: nowrap;
@@ -521,124 +521,33 @@ button {
   width: fit-content;
 }
 
-.metro-card {
-  background: var(--surface);
-  border-radius: 16px;
-  box-shadow: var(--shadow);
-  padding: 15px 17px;
-  border: 1px solid #e9d5ff;
-  background: linear-gradient(180deg, #faf5ff 0%, #ffffff 55%);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.metro-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.metro-badge {
+.metro-line-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.76rem;
-  font-weight: 700;
-  color: #6b21a8;
-  background: #f3e8ff;
-  padding: 4px 10px;
-  border-radius: 999px;
-}
-
-.metro-details {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  font-size: 0.84rem;
-}
-
-.metro-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  line-height: 1.35;
-}
-
-.metro-label {
-  color: var(--muted);
-  font-weight: 600;
-}
-
-.metro-value {
-  color: var(--text);
-  font-weight: 700;
-  text-align: right;
-}
-
-.btn-metro-switch {
-  width: 100%;
-  padding: 10px 12px;
-  border-radius: 11px;
-  border: 1px solid #d8b4fe;
-  background: #ffffff;
-  color: #6b21a8;
-  font-size: 0.84rem;
-  font-weight: 700;
-}
-
-.btn-metro-switch:hover:not(:disabled) {
-  background: #faf5ff;
-}
-
-.metro-line-pills {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.metro-line-pill {
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   font-weight: 700;
   padding: 4px 10px;
   border-radius: 999px;
-  letter-spacing: 0.02em;
-}
-
-.metro-line-pill.green {
-  background: var(--metro-green-bg);
-  color: var(--metro-green-text);
-  border: 1px solid var(--metro-green-border);
-}
-
-.metro-line-pill.purple {
-  background: var(--metro-purple-bg);
-  color: var(--metro-purple-text);
-  border: 1px solid var(--metro-purple-border);
-}
-
-.metro-line-pill.interchange {
   background: var(--subtle);
   color: var(--text);
   border: 1px solid var(--border);
 }
 
-.metro-line-arrow {
-  color: var(--muted);
-  font-weight: 700;
-  font-size: 0.78rem;
+.metro-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
 }
 
-.metro-stops-toggle {
-  border: none;
-  background: transparent;
-  padding: 2px 0;
-  color: var(--muted);
-  font-size: 0.78rem;
-  font-weight: 700;
-  text-decoration: underline;
-  cursor: pointer;
+.metro-dot.green {
+  background: #16a34a;
+}
+
+.metro-dot.purple {
+  background: #9333ea;
 }
 
 .metro-trail {
@@ -1017,7 +926,7 @@ button {
 .metro-summary-fare {
   font-size: 0.92rem;
   font-weight: 700;
-  color: var(--emerald);
+  color: var(--text);
 }
 
 .metro-section-card {
