@@ -1676,9 +1676,14 @@ class AdminMLEngine:
                 for w in conn.execute("SELECT * FROM whatif_simulations ORDER BY is_ai_recommended DESC, predicted_avg_wait_min ASC;").fetchall()
             ]
 
-            # KPIs
+            # KPIs & active passenger requests
             waiting_rows = conn.execute(
-                "SELECT priority_type, wait_seconds FROM passenger_requests WHERE status IN ('WAITING', 'DISPATCHED');"
+                """
+                SELECT request_id, priority_type, origin_stop_id, dest_stop_id,
+                       wait_seconds, status, assigned_bus_id
+                FROM passenger_requests
+                WHERE status IN ('WAITING', 'DISPATCHED');
+                """
             ).fetchall()
             total_waiting = len(waiting_rows)
             priority_waiting = sum(1 for w in waiting_rows if w["priority_type"] in ("SENIOR", "STUDENT"))
@@ -1731,6 +1736,7 @@ class AdminMLEngine:
                 "buses": buses,
                 "recommendations": recs,
                 "reconciliation_alerts": alerts,
+                "passenger_requests": [dict(w) for w in waiting_rows],
                 "whatif_simulations": whatifs,
                 "analytics": {
                     "area_demand": list(area_totals.values()),

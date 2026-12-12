@@ -65,8 +65,8 @@ BUSES_SEED = [
     ("BUS_103", "KA-01-F-103", "RT_201R", 60, "STP_KRM", "STP_IND", 0.00, "FORWARD", 21, 21, ["STP_BSK", "STP_JYN", "STP_KRM"], ["STP_IND"], None, "AT_STOP"),
     ("BUS_104", "KA-01-F-104", "RT_201R", 60, "STP_IND", "STP_KRM", 0.45, "REVERSE", 19, 19, ["STP_IND"], ["STP_KRM", "STP_JYN", "STP_BSK"], None, "IN_TRANSIT"),
     ("BUS_105", "KA-01-F-105", "RT_201R", 60, "STP_KRM", "STP_JYN", 0.25, "REVERSE", 22, 22, ["STP_IND", "STP_KRM"], ["STP_JYN", "STP_BSK"], None, "IN_TRANSIT"),
-    # RT_500D (3 heavily loaded buses; BUS_106 has ticket mismatch: sensor=58 vs ticket=52)
-    ("BUS_106", "KA-01-F-106", "RT_500D", 60, "STP_SLK", "STP_KRM", 0.00, "FORWARD", 58, 52, ["STP_SLK"], ["STP_KRM", "STP_IND", "STP_MRT"], None, "AT_STOP"),
+    # RT_500D (3 busy buses)
+    ("BUS_106", "KA-01-F-106", "RT_500D", 60, "STP_SLK", "STP_KRM", 0.00, "FORWARD", 52, 52, ["STP_SLK"], ["STP_KRM", "STP_IND", "STP_MRT"], None, "AT_STOP"),
     ("BUS_107", "KA-01-F-107", "RT_500D", 60, "STP_KRM", "STP_IND", 0.55, "FORWARD", 55, 55, ["STP_SLK", "STP_KRM"], ["STP_IND", "STP_MRT"], None, "IN_TRANSIT"),
     ("BUS_108", "KA-01-F-108", "RT_500D", 60, "STP_IND", "STP_MRT", 0.70, "REVERSE", 54, 54, ["STP_MRT", "STP_IND"], ["STP_KRM", "STP_SLK"], None, "IN_TRANSIT"),
     # RT_335E (2 busy buses)
@@ -151,7 +151,7 @@ def seed_database(db_path: str = DEFAULT_DB_PATH) -> None:
                 fare_type = "PASS_TAP" if (i % 3 == 0) else "TICKET"
                 orig = c_sid or r_stops[0]
                 dest = n_sid or r_stops[-1]
-                is_over = 1 if (b_id == "BUS_106" and i == 0) else 0
+                is_over = 0
                 ticket_rows.append(
                     (f"TKT_{t_seq:04d}", b_id, fare_type, orig, dest, 1, is_over)
                 )
@@ -184,38 +184,7 @@ def seed_database(db_path: str = DEFAULT_DB_PATH) -> None:
             sensor_rows,
         )
 
-        # 7. Reconciliation Alerts (matches BUS_106 sensor=58 vs ticket=52 + over-travel)
-        alerts_rows = [
-            (
-                "ALT_001",
-                "BUS_106",
-                "TICKET_MISMATCH",
-                58,
-                52,
-                6,
-                "BUS_106 door sensor counts 58 riders vs 52 active ETM tickets/passes at Silk Board (+6 unrecorded).",
-                0,
-            ),
-            (
-                "ALT_002",
-                "BUS_106",
-                "OVER_TRAVEL",
-                58,
-                52,
-                1,
-                "1 passenger remained on board BUS_106 past ticketed destination stop.",
-                0,
-            ),
-        ]
-        conn.executemany(
-            """
-            INSERT INTO reconciliation_alerts (
-                alert_id, bus_id, alert_type, sensor_count, ticket_count,
-                discrepancy, message, resolved
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            alerts_rows,
-        )
+        # 7. Reconciliation Alerts: start completely clean (0 fake seeded alerts)
 
         # 8. Recommendations: start completely clean (0 seeded recommendations)
 

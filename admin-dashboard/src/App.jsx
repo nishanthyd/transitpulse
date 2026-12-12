@@ -64,6 +64,9 @@ export default function App() {
       reconciliation_alerts: Array.isArray(ov.reconciliation_alerts)
         ? [...ov.reconciliation_alerts]
         : [],
+      passenger_requests: Array.isArray(ov.passenger_requests)
+        ? [...ov.passenger_requests]
+        : [],
     });
   }, []);
 
@@ -71,7 +74,11 @@ export default function App() {
     try {
       const payload = await adminApi.getLiveState();
       if (payload?.admin_overview) {
-        applyFreshOverview(payload.admin_overview);
+        applyFreshOverview({
+          ...payload.admin_overview,
+          passenger_requests:
+            payload.passenger_requests || payload.admin_overview.passenger_requests || [],
+        });
       }
     } catch {
       // ignore transient network error
@@ -110,7 +117,11 @@ export default function App() {
         try {
           const payload = JSON.parse(evt.data);
           if (payload.admin_overview) {
-            applyFreshOverview(payload.admin_overview);
+            applyFreshOverview({
+              ...payload.admin_overview,
+              passenger_requests:
+                payload.passenger_requests || payload.admin_overview.passenger_requests || [],
+            });
           }
         } catch {
           // ignore
@@ -326,10 +337,11 @@ export default function App() {
           {activeTab === "trends" && (
             <TicketsAndTrends
               alerts={overview.reconciliation_alerts}
-              analytics={overview.analytics}
+              stops={overview.stops}
+              passengerRequests={overview.passenger_requests || []}
+              kpis={overview.kpis}
               onResolveAlert={handleResolveAlert}
               loading={loading}
-              theme={theme}
             />
           )}
         </main>

@@ -1,15 +1,5 @@
 import React from "react";
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid,
-  Legend,
-} from "recharts";
-import { AlertCircle, Check } from "lucide-react";
+import { AlertCircle, Check, Clock, MapPin, Users } from "lucide-react";
 
 const ISSUE_LABELS = {
   TICKET_MISMATCH: "Missing Tickets",
@@ -17,48 +7,80 @@ const ISSUE_LABELS = {
   OVER_TRAVEL: "Over-Travel Rider",
 };
 
+const TIERS = [
+  {
+    key: "SENIOR",
+    label: "Senior / Differently-Abled",
+    weightLabel: "2.5x Priority",
+    color: "var(--rose)",
+  },
+  {
+    key: "STUDENT",
+    label: "Student Pass",
+    weightLabel: "1.5x Priority",
+    color: "var(--amber)",
+  },
+  {
+    key: "GENERAL",
+    label: "General Rider",
+    weightLabel: "1.0x Standard",
+    color: "var(--blue)",
+  },
+];
+
 export default function TicketsAndTrends({
   alerts,
-  analytics,
+  stops,
+  passengerRequests,
+  kpis,
   onResolveAlert,
   loading,
-  theme = "light",
 }) {
-  const openAlerts = alerts.filter((a) => a.resolved === 0);
-  const isDark = theme === "dark";
-  const gridStroke = isDark ? "#334155" : "#e2e8f0";
-  const axisColor = isDark ? "#94a3b8" : "#64748b";
-  const tooltipStyle = {
-    background: isDark ? "#0f172a" : "#ffffff",
-    border: `1px solid ${gridStroke}`,
-    borderRadius: 10,
-    color: isDark ? "#f8fafc" : "#0f172a",
-    fontSize: 12,
+  const openAlerts = (alerts || []).filter((a) => Number(a.resolved) === 0);
+
+  // Card 1: Live Waiting Riders by Stop (sorted highest first)
+  const sortedStops = [...(stops || [])].sort(
+    (a, b) =>
+      Number(b.waiting_count || 0) - Number(a.waiting_count || 0) ||
+      String(a.name || "").localeCompare(String(b.name || ""))
+  );
+  const maxStopWaiting = Math.max(
+    1,
+    ...sortedStops.map((s) => Number(s.waiting_count || 0))
+  );
+
+  // Card 2: Active Queue Breakdown by Rider Tier (WAITING + DISPATCHED)
+  const activeRiders = (passengerRequests || []).filter(
+    (r) => r.status === "WAITING" || r.status === "DISPATCHED"
+  );
+  const totalActive = activeRiders.length;
+  const avgWaitMin =
+    totalActive > 0
+      ? (
+          activeRiders.reduce((sum, r) => sum + Number(r.wait_seconds || 0) / 60.0, 0) /
+          totalActive
+        ).toFixed(1)
+      : Number(kpis?.avg_wait_min || 0).toFixed(1);
+
+  const countByTier = {
+    SENIOR: activeRiders.filter((r) => r.priority_type === "SENIOR").length,
+    STUDENT: activeRiders.filter((r) => r.priority_type === "STUDENT").length,
+    GENERAL: activeRiders.filter((r) => r.priority_type === "GENERAL").length,
   };
+  const dispatchedCount = activeRiders.filter((r) => r.status === "DISPATCHED").length;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      {/* Top Half: Simple List of Issues Only */}
-      <div className="card">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-          <div>
+      {/* Alerts Box — completely hidden when 0 alerts exist */}
+      {openAlerts.length > 0 && (
+        <div className="card">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
             <h2 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700 }}>
               Ticket Mismatches & Over-Travel Alerts
             </h2>
-            <div style={{ fontSize: "0.83rem", color: "var(--muted)", marginTop: 2 }}>
-              Showing only buses that need a quick check
-            </div>
+            <span className="pill pill-red">{openAlerts.length} Open</span>
           </div>
-          <span className={`pill ${openAlerts.length > 0 ? "pill-red" : "pill-green"}`}>
-            {openAlerts.length === 0 ? "All Clear" : `${openAlerts.length} Open`}
-          </span>
-        </div>
 
-        {openAlerts.length === 0 ? (
-          <div style={{ fontSize: "0.86rem", color: "var(--muted)", padding: "6px 0" }}>
-            No ticket mismatches or over-travel issues right now.
-          </div>
-        ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {openAlerts.map((a) => (
               <div key={a.alert_id} className="alert-row">
@@ -88,46 +110,111 @@ export default function TicketsAndTrends({
               </div>
             ))}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
-      {/* Bottom Half: Two Clean Charts */}
+      {/* 2 Clean Real-Data Cards */}
       <div className="charts-2">
+        {/* Card 1: Live Waiting Riders by Stop */}
         <div className="card">
-          <h3 style={{ margin: "0 0 14px", fontSize: "0.98rem", fontWeight: 700 }}>
-            Crowd by Area
-          </h3>
-          <div style={{ width: "100%", height: 250 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={analytics.area_demand}>
-                <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
-                <XAxis dataKey="area" stroke={axisColor} fontSize={11} />
-                <YAxis stroke={axisColor} fontSize={11} />
-                <Tooltip contentStyle={tooltipStyle} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="waiting" name="Waiting Now" fill="#f59e0b" radius={[5, 5, 0, 0]} />
-                <Bar dataKey="ml_demand" name="Expected Peak" fill="#3b82f6" radius={[5, 5, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+            <h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
+              <MapPin size={17} />
+              Live Waiting Riders by Stop
+            </h3>
+            <span className="pill pill-blue">{sortedStops.length} Stops</span>
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            {sortedStops.map((stop) => {
+              const cnt = Number(stop.waiting_count || 0);
+              const barPct = cnt > 0 ? Math.max(8, Math.round((cnt / maxStopWaiting) * 100)) : 0;
+              const barColor =
+                cnt >= 5 ? "var(--rose)" : cnt >= 2 ? "var(--amber)" : "var(--emerald)";
+
+              return (
+                <div key={stop.stop_id} className="stop-bar-row">
+                  <div className="stop-bar-head">
+                    <span style={{ fontWeight: 600, fontSize: "0.88rem" }}>{stop.name}</span>
+                    <span
+                      style={{
+                        fontSize: "0.82rem",
+                        fontWeight: 700,
+                        color: cnt > 0 ? "var(--text)" : "var(--muted)",
+                      }}
+                    >
+                      {cnt} waiting
+                    </span>
+                  </div>
+                  <div className="stop-bar-track">
+                    <div
+                      className="stop-bar-fill"
+                      style={{ width: `${barPct}%`, background: barColor }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
 
+        {/* Card 2: Active Queue Breakdown by Rider Tier */}
         <div className="card">
-          <h3 style={{ margin: "0 0 14px", fontSize: "0.98rem", fontWeight: 700 }}>
-            Wait Time Before vs. After
-          </h3>
-          <div style={{ width: "100%", height: 250 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={analytics.route_load_comparison}>
-                <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
-                <XAxis dataKey="route" stroke={axisColor} fontSize={11} />
-                <YAxis stroke={axisColor} fontSize={11} unit="%" />
-                <Tooltip contentStyle={tooltipStyle} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="current_load_pct" name="Before (%)" fill="#f43f5e" radius={[5, 5, 0, 0]} />
-                <Bar dataKey="projected_load_pct" name="After (%)" fill="#10b981" radius={[5, 5, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, flexWrap: "wrap", gap: 8 }}>
+            <h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
+              <Users size={17} />
+              Active Queue Breakdown by Rider Tier
+            </h3>
+            <span className="avg-wait-pill">
+              <Clock size={13} />
+              Avg Wait: {avgWaitMin}m
+            </span>
+          </div>
+
+          <div className="tier-total-box">
+            <div>
+              <div style={{ fontSize: "0.76rem", color: "var(--muted)", fontWeight: 600 }}>
+                Waiting & Dispatched Riders
+              </div>
+              <div style={{ fontSize: "1.65rem", fontWeight: 800, marginTop: 2 }}>
+                {totalActive}
+              </div>
+            </div>
+            {dispatchedCount > 0 && (
+              <span className="pill pill-green">{dispatchedCount} Dispatched</span>
+            )}
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 16 }}>
+            {TIERS.map((tier) => {
+              const cnt = countByTier[tier.key] || 0;
+              const pct = totalActive > 0 ? Math.round((cnt / totalActive) * 100) : 0;
+
+              return (
+                <div key={tier.key} className="stop-bar-row">
+                  <div className="stop-bar-head">
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <span style={{ fontWeight: 600, fontSize: "0.88rem" }}>{tier.label}</span>
+                      <span style={{ fontSize: "0.74rem", color: "var(--muted)" }}>
+                        {tier.weightLabel}
+                      </span>
+                    </div>
+                    <span style={{ fontSize: "0.85rem", fontWeight: 700 }}>
+                      {cnt} {cnt === 1 ? "rider" : "riders"}
+                    </span>
+                  </div>
+                  <div className="stop-bar-track">
+                    <div
+                      className="stop-bar-fill"
+                      style={{
+                        width: `${cnt > 0 ? Math.max(8, pct) : 0}%`,
+                        background: tier.color,
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
