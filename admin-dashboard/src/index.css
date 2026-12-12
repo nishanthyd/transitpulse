@@ -510,6 +510,49 @@ button {
   color: var(--blue);
 }
 
+.pill-amber {
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+
+.pill-orange {
+  background: rgba(234, 88, 12, 0.16);
+  color: #c2410c;
+}
+
+.pill-urgent {
+  background: rgba(225, 29, 72, 0.16);
+  color: #be123c;
+}
+
+[data-theme="dark"] .pill-amber {
+  color: #fcd34d;
+}
+
+[data-theme="dark"] .pill-orange {
+  color: #fb923c;
+}
+
+[data-theme="dark"] .pill-urgent {
+  color: #fda4af;
+}
+
+.tier-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tier-chip {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
 /* View 3: Tickets & Trends */
 .charts-2 {
   display: grid;

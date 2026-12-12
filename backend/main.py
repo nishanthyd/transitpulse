@@ -74,6 +74,7 @@ async def queue_ticker_loop() -> None:
             admin_engine.advance_buses_step(step_progress=0.05)
             if tick_count % 5 == 0:
                 admin_engine.reconcile_sensors_and_tickets()
+                admin_engine.refresh_pending_corridor_recommendations()
                 admin_engine.evaluate_ml_load_balancing()
             snapshot = _build_ws_payload() if connected_clients else None
         if snapshot and connected_clients:
@@ -186,6 +187,7 @@ async def board_bus(request_id: str) -> dict:
         try:
             result = ps.board_passenger(request_id)
             admin_engine.reconcile_sensors_and_tickets()
+            admin_engine.refresh_pending_corridor_recommendations()
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
     await broadcast_live()
@@ -197,6 +199,7 @@ async def cancel_request(request_id: str) -> dict:
     async with _db_lock:
         try:
             result = ps.cancel_passenger(request_id)
+            admin_engine.refresh_pending_corridor_recommendations()
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
     await broadcast_live()

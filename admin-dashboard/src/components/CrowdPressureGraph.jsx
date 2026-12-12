@@ -15,9 +15,13 @@ function buildPolylinePoints(stopIds, stopMap) {
 function formatMoveHeadline(rec, stopMap) {
   const stopNames = (rec.proposed_stops || []).map((id) => stopMap[id]?.name).filter(Boolean);
   const destStop = stopNames[1] || stopNames[0] || `Route ${rec.to_route_code}`;
-  return `Send Bus ${rec.reg_no} to ${destStop} — Cuts wait by ${Math.round(
-    rec.projected_wait_reduction_pct
-  )}%`;
+  return `Send Bus ${rec.reg_no} to ${destStop}`;
+}
+
+function getPriorityBadgeStyle(pct) {
+  if (pct >= 80) return { cls: "pill-urgent", label: `${Math.round(pct)}% Urgent` };
+  if (pct >= 60) return { cls: "pill-orange", label: `${Math.round(pct)}% High` };
+  return { cls: "pill-amber", label: `${Math.round(pct)}% Priority` };
 }
 
 export default function CrowdPressureGraph({
@@ -284,6 +288,12 @@ export default function CrowdPressureGraph({
               const id = rec.rec_id || rec.id;
               const isTop = id === topPickId;
               const isBusy = submittingId === id;
+              const pct = Number(rec.confidence_score ?? rec.projected_wait_reduction_pct ?? 38);
+              const badge = getPriorityBadgeStyle(pct);
+              const seniorCnt = Number(rec.senior_count ?? 0);
+              const studentCnt = Number(rec.student_count ?? 0);
+              const generalCnt = Number(rec.general_count ?? 0);
+
               return (
                 <div
                   key={id}
@@ -291,15 +301,24 @@ export default function CrowdPressureGraph({
                   onClick={() => setSelectedBusId(rec.bus_id)}
                   style={{ cursor: "pointer" }}
                 >
-                  {isTop && (
-                    <span className="pill pill-green" style={{ alignSelf: "flex-start" }}>
-                      <Sparkles size={11} />
-                      Top Pick
-                    </span>
-                  )}
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                    <span className={`pill ${badge.cls}`}>{badge.label}</span>
+                    {isTop && (
+                      <span className="pill pill-green">
+                        <Sparkles size={11} />
+                        Top Pick
+                      </span>
+                    )}
+                  </div>
 
                   <div style={{ fontSize: "0.93rem", fontWeight: 600, lineHeight: 1.45 }}>
                     {formatMoveHeadline(rec, stopMap)}
+                  </div>
+
+                  <div className="tier-breakdown">
+                    <span className="tier-chip">Senior: {seniorCnt}</span>
+                    <span className="tier-chip">Student: {studentCnt}</span>
+                    <span className="tier-chip">General: {generalCnt}</span>
                   </div>
 
                   <div style={{ fontSize: "0.78rem", color: "var(--muted)" }}>

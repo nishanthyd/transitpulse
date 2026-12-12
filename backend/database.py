@@ -155,7 +155,15 @@ def init_db(db_path: str = DEFAULT_DB_PATH, reset: bool = True) -> None:
                 projected_wait_reduction_pct REAL NOT NULL,
                 donor_route_impact_pct REAL NOT NULL,
                 admin_decision TEXT DEFAULT 'PENDING' CHECK (admin_decision IN ('PENDING', 'ACCEPTED', 'DECLINED')),
-                decided_at TIMESTAMP
+                decided_at TIMESTAMP,
+                confidence_score REAL DEFAULT 38.0,
+                waiting_count INTEGER DEFAULT 0,
+                senior_count INTEGER DEFAULT 0,
+                student_count INTEGER DEFAULT 0,
+                general_count INTEGER DEFAULT 0,
+                corridor_origin_id TEXT,
+                corridor_dest_id TEXT,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
 
             CREATE TABLE IF NOT EXISTS whatif_simulations (
@@ -173,6 +181,26 @@ def init_db(db_path: str = DEFAULT_DB_PATH, reset: bool = True) -> None:
         conn.commit()
     finally:
         conn.close()
+
+
+def ensure_recommendation_columns(conn: sqlite3.Connection) -> None:
+    """Safely add dynamic priority aggregation columns to existing recommendations tables."""
+    existing = {
+        row["name"] for row in conn.execute("PRAGMA table_info(recommendations);").fetchall()
+    }
+    additions = [
+        ("confidence_score", "REAL DEFAULT 38.0"),
+        ("waiting_count", "INTEGER DEFAULT 0"),
+        ("senior_count", "INTEGER DEFAULT 0"),
+        ("student_count", "INTEGER DEFAULT 0"),
+        ("general_count", "INTEGER DEFAULT 0"),
+        ("corridor_origin_id", "TEXT"),
+        ("corridor_dest_id", "TEXT"),
+        ("updated_at", "TIMESTAMP"),
+    ]
+    for col, col_def in additions:
+        if col not in existing:
+            conn.execute(f"ALTER TABLE recommendations ADD COLUMN {col} {col_def};")
 
 
 def get_table_counts(db_path: str = DEFAULT_DB_PATH) -> Dict[str, int]:

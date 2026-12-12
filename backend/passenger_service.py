@@ -289,13 +289,13 @@ def get_passenger_status(request_id: str, db_path: str = DEFAULT_DB_PATH) -> Dic
         req_dict = dict(req)
         origin_id = req_dict["origin_stop_id"]
 
-        # Queue position at origin stop sorted by priority_score DESC, weight DESC, requested_at ASC
+        # Queue position at origin stop: Senior (2.5) > Student (1.5) > General (1.0), tie-broken by earliest request
         queue_rows = conn.execute(
             """
             SELECT request_id
             FROM passenger_requests
             WHERE origin_stop_id = ? AND status = 'WAITING'
-            ORDER BY priority_score DESC, priority_weight DESC, requested_at ASC, request_id ASC;
+            ORDER BY priority_weight DESC, requested_at ASC, request_id ASC;
             """,
             (origin_id,),
         ).fetchall()
@@ -488,7 +488,7 @@ def get_live_snapshot(db_path: str = DEFAULT_DB_PATH) -> Dict[str, Any]:
                 """
                 SELECT * FROM passenger_requests
                 WHERE status = 'WAITING'
-                ORDER BY priority_score DESC, priority_weight DESC, requested_at ASC;
+                ORDER BY priority_weight DESC, requested_at ASC, request_id ASC;
                 """
             ).fetchall()
         ]

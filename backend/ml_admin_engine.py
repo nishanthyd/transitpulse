@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestRegressor
 
-from database import DEFAULT_DB_PATH, get_connection, init_db
+from database import DEFAULT_DB_PATH, ensure_recommendation_columns, get_connection, init_db
 from seed_data import seed_database
 
 
@@ -439,6 +439,95 @@ class AdminMLEngine:
         finally:
             conn.close()
 
+    def _compute_corridor_priority(
+        self,
+        conn,
+        origin_stop_id: str,
+        dest_stop_id: str,
+    ) -> Tuple[float, int, int, int, int, str]:
+        """
+        Compute live dynamic priority/confidence % for all WAITING requests on (origin, dest):
+          Base = 28, Senior = +22, Student = +15, General = +10, Wait = +2/min oldest rider.
+          Clamped to [35, 99].
+        """
+        rows = conn.execute(
+            """
+            SELECT priority_type, wait_seconds
+            FROM passenger_requests
+            WHERE origin_stop_id = ? AND dest_stop_id = ? AND status = 'WAITING';
+            """,
+            (origin_stop_id, dest_stop_id),
+        ).fetchall()
+
+        senior_cnt = sum(1 for r in rows if r["priority_type"] == "SENIOR")
+        student_cnt = sum(1 for r in rows if r["priority_type"] == "STUDENT")
+        general_cnt = sum(1 for r in rows if r["priority_type"] == "GENERAL")
+        total_cnt = len(rows)
+        oldest_wait_min = (
+            max((int(r["wait_seconds"]) for r in rows), default=0) / 60.0
+        )
+
+        raw_score = (
+            28.0
+            + (22.0 * senior_cnt)
+            + (15.0 * student_cnt)
+            + (10.0 * general_cnt)
+            + (2.0 * oldest_wait_min)
+        )
+        confidence_pct = round(max(35.0, min(99.0, raw_score)), 1)
+
+        orig_row = conn.execute("SELECT name FROM stops WHERE stop_id = ?;", (origin_stop_id,)).fetchone()
+        dest_row = conn.execute("SELECT name FROM stops WHERE stop_id = ?;", (dest_stop_id,)).fetchone()
+        origin_name = orig_row["name"] if orig_row else origin_stop_id
+        dest_name = dest_row["name"] if dest_row else dest_stop_id
+
+        parts = []
+        if senior_cnt > 0:
+            parts.append(f"{senior_cnt} Senior")
+        if student_cnt > 0:
+            parts.append(f"{student_cnt} Student")
+        if general_cnt > 0:
+            parts.append(f"{general_cnt} General")
+        tier_text = ", ".join(parts) if parts else "0 riders"
+        summary = f"{total_cnt} waiting ({tier_text}) • {origin_name} → {dest_name}"
+        return confidence_pct, total_cnt, senior_cnt, student_cnt, general_cnt, summary
+
+    def refresh_pending_corridor_recommendations(self, db_path: str = DEFAULT_DB_PATH) -> None:
+        """Recalculate dynamic priority/confidence & rider counts for all PENDING corridor cards."""
+        conn = get_connection(db_path)
+        try:
+            ensure_recommendation_columns(conn)
+            pending = conn.execute(
+                """
+                SELECT rec_id, corridor_origin_id, corridor_dest_id
+                FROM recommendations
+                WHERE admin_decision = 'PENDING'
+                  AND corridor_origin_id IS NOT NULL
+                  AND corridor_dest_id IS NOT NULL;
+                """
+            ).fetchall()
+            for r in pending:
+                conf, total_cnt, sr, st, gen, summary = self._compute_corridor_priority(
+                    conn, r["corridor_origin_id"], r["corridor_dest_id"]
+                )
+                conn.execute(
+                    """
+                    UPDATE recommendations
+                    SET confidence_score = ?,
+                        projected_wait_reduction_pct = ?,
+                        waiting_count = ?,
+                        senior_count = ?,
+                        student_count = ?,
+                        general_count = ?,
+                        reason = ?
+                    WHERE rec_id = ?;
+                    """,
+                    (conf, conf, total_cnt, sr, st, gen, summary, r["rec_id"]),
+                )
+            conn.commit()
+        finally:
+            conn.close()
+
     def create_immediate_passenger_recommendation(
         self,
         origin_stop_id: str,
@@ -447,19 +536,53 @@ class AdminMLEngine:
         db_path: str = DEFAULT_DB_PATH,
     ) -> Dict[str, Any]:
         """
-        Unconditionally create a PENDING recommendation the moment a passenger requests a bus,
-        with no crowd-threshold gate, so Admin Dashboard & /ws/live react instantaneously.
+        Unconditionally aggregate into an existing PENDING card for (origin, dest)
+        or create a new PENDING recommendation immediately on passenger request.
         """
         conn = get_connection(db_path)
         try:
-            origin_row = conn.execute(
-                "SELECT stop_id, name FROM stops WHERE stop_id = ?;", (origin_stop_id,)
+            ensure_recommendation_columns(conn)
+            conf, total_cnt, sr, st, gen, summary = self._compute_corridor_priority(
+                conn, origin_stop_id, dest_stop_id
+            )
+            now_iso = datetime.now(timezone.utc).isoformat()
+
+            existing = conn.execute(
+                """
+                SELECT rec_id, bus_id, proposed_stops_json
+                FROM recommendations
+                WHERE admin_decision = 'PENDING'
+                  AND corridor_origin_id = ?
+                  AND corridor_dest_id = ?
+                LIMIT 1;
+                """,
+                (origin_stop_id, dest_stop_id),
             ).fetchone()
-            dest_row = conn.execute(
-                "SELECT stop_id, name FROM stops WHERE stop_id = ?;", (dest_stop_id,)
-            ).fetchone()
-            origin_name = origin_row["name"] if origin_row else origin_stop_id
-            dest_name = dest_row["name"] if dest_row else dest_stop_id
+
+            if existing:
+                conn.execute(
+                    """
+                    UPDATE recommendations
+                    SET confidence_score = ?,
+                        projected_wait_reduction_pct = ?,
+                        waiting_count = ?,
+                        senior_count = ?,
+                        student_count = ?,
+                        general_count = ?,
+                        reason = ?,
+                        updated_at = ?
+                    WHERE rec_id = ?;
+                    """,
+                    (conf, conf, total_cnt, sr, st, gen, summary, now_iso, existing["rec_id"]),
+                )
+                conn.execute(
+                    "UPDATE buses SET proposed_route_stops = ? WHERE bus_id = ?;",
+                    (existing["proposed_stops_json"], existing["bus_id"]),
+                )
+                conn.commit()
+                return dict(
+                    conn.execute("SELECT * FROM recommendations WHERE rec_id = ?;", (existing["rec_id"],)).fetchone()
+                )
 
             # Pick lowest-loaded bus not already in a PENDING recommendation (or fallback to lowest-load bus)
             pending_bus_ids = {
@@ -494,7 +617,6 @@ class AdminMLEngine:
                 )
             to_route_id = target_route["route_id"]
 
-            # Build deduplicated valid stop sequence: current_stop -> origin -> dest
             raw_seq = [donor_bus["current_stop_id"], origin_stop_id, dest_stop_id]
             proposed_stops: List[str] = []
             for sid in raw_seq:
@@ -503,38 +625,37 @@ class AdminMLEngine:
             if len(proposed_stops) < 2:
                 proposed_stops = [origin_stop_id, dest_stop_id]
 
-            priority_label = {
-                "SENIOR": "Senior / high-priority",
-                "STUDENT": "Student pass",
-                "GENERAL": "Commuter",
-            }.get(priority_type, "Commuter")
-
             rec_id = f"REC_{uuid.uuid4().hex[:8].upper()}"
-            reason = (
-                f"{priority_label} rider waiting at {origin_name} → {dest_name}. "
-                f"Redirect spare bus {donor_bus['reg_no']} directly to pick up."
-            )
             donor_occ = (int(donor_bus["sensor_occupancy"]) / max(1, int(donor_bus["capacity"]))) * 100.0
             donor_impact = round(max(2.5, min(12.0, donor_occ * 0.14)), 1)
-            wait_red = 34.0 if priority_type == "SENIOR" else (28.0 if priority_type == "STUDENT" else 22.0)
 
             conn.execute(
                 """
                 INSERT INTO recommendations (
                     rec_id, bus_id, from_route_id, to_route_id, action_type, reason,
                     proposed_stops_json, projected_wait_reduction_pct,
-                    donor_route_impact_pct, admin_decision
-                ) VALUES (?, ?, ?, ?, 'EVENT_SURGE_DISPATCH', ?, ?, ?, ?, 'PENDING');
+                    donor_route_impact_pct, admin_decision,
+                    confidence_score, waiting_count, senior_count, student_count,
+                    general_count, corridor_origin_id, corridor_dest_id, updated_at
+                ) VALUES (?, ?, ?, ?, 'EVENT_SURGE_DISPATCH', ?, ?, ?, ?, 'PENDING', ?, ?, ?, ?, ?, ?, ?, ?);
                 """,
                 (
                     rec_id,
                     donor_bus["bus_id"],
                     from_route_id,
                     to_route_id,
-                    reason,
+                    summary,
                     json.dumps(proposed_stops),
-                    wait_red,
+                    conf,
                     donor_impact,
+                    conf,
+                    total_cnt,
+                    sr,
+                    st,
+                    gen,
+                    origin_stop_id,
+                    dest_stop_id,
+                    now_iso,
                 ),
             )
             conn.execute(
@@ -975,6 +1096,7 @@ class AdminMLEngine:
                 d["discrepancy"] = int(d["sensor_occupancy"]) - int(d["ticket_occupancy"])
                 buses.append(d)
 
+            ensure_recommendation_columns(conn)
             recs = []
             for r in conn.execute(
                 """
@@ -983,11 +1105,52 @@ class AdminMLEngine:
                 JOIN buses b ON b.bus_id = rec.bus_id
                 JOIN routes r1 ON r1.route_id = rec.from_route_id
                 JOIN routes r2 ON r2.route_id = rec.to_route_id
-                ORDER BY CASE WHEN rec.admin_decision = 'PENDING' THEN 0 ELSE 1 END, rec.rowid DESC;
+                ORDER BY CASE WHEN rec.admin_decision = 'PENDING' THEN 0 ELSE 1 END,
+                         COALESCE(rec.updated_at, '') DESC,
+                         rec.rowid DESC;
                 """
             ).fetchall():
                 d = dict(r)
                 d["proposed_stops"] = json.loads(d["proposed_stops_json"])
+                if d.get("corridor_origin_id") and d.get("corridor_dest_id") and d.get("admin_decision") == "PENDING":
+                    conf, total_cnt, sr, st, gen, summary = self._compute_corridor_priority(
+                        conn, d["corridor_origin_id"], d["corridor_dest_id"]
+                    )
+                    d["confidence_score"] = conf
+                    d["projected_wait_reduction_pct"] = conf
+                    d["waiting_count"] = total_cnt
+                    d["senior_count"] = sr
+                    d["student_count"] = st
+                    d["general_count"] = gen
+                    d["reason"] = summary
+                else:
+                    # Backfill tier counts for seeded/route-level recommendations from their proposed stops
+                    stops_in_rec = d["proposed_stops"] or []
+                    if stops_in_rec and d.get("waiting_count", 0) == 0:
+                        placeholders = ",".join("?" for _ in stops_in_rec)
+                        q_rows = conn.execute(
+                            f"""
+                            SELECT priority_type, wait_seconds
+                            FROM passenger_requests
+                            WHERE status = 'WAITING' AND origin_stop_id IN ({placeholders});
+                            """,
+                            stops_in_rec,
+                        ).fetchall()
+                        sr = sum(1 for q in q_rows if q["priority_type"] == "SENIOR")
+                        st = sum(1 for q in q_rows if q["priority_type"] == "STUDENT")
+                        gen = sum(1 for q in q_rows if q["priority_type"] == "GENERAL")
+                        d["waiting_count"] = len(q_rows)
+                        d["senior_count"] = sr
+                        d["student_count"] = st
+                        d["general_count"] = gen
+                        oldest_m = max((int(q["wait_seconds"]) for q in q_rows), default=0) / 60.0
+                        if len(q_rows) > 0:
+                            calc = round(max(35.0, min(99.0, 28.0 + 22.0 * sr + 15.0 * st + 10.0 * gen + 2.0 * oldest_m)), 1)
+                            d["confidence_score"] = calc
+                        else:
+                            d["confidence_score"] = round(float(d.get("confidence_score") or d.get("projected_wait_reduction_pct") or 38.0), 1)
+                    else:
+                        d["confidence_score"] = round(float(d.get("confidence_score") or d.get("projected_wait_reduction_pct") or 38.0), 1)
                 recs.append(d)
 
             alerts = [
