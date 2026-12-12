@@ -15,6 +15,7 @@ from database import (
     get_connection,
     init_db,
 )
+from ml_router import record_training_sample, retrain_model, select_best_bus_and_route
 from seed_data import seed_database
 
 
@@ -110,6 +111,7 @@ class AdminMLEngine:
                 for s in conn.execute("SELECT stop_id, name FROM stops;").fetchall()
             }
             buses = conn.execute("SELECT * FROM buses;").fetchall()
+            completed_training_samples: List[Tuple[str, str, str, Dict[str, float], float]] = []
 
             for b in buses:
                 expected: List[str] = json.loads(b["expected_route_stops"])
@@ -208,6 +210,16 @@ class AdminMLEngine:
                             "route_name": b["active_route_name"] or (dispatch_obj.get("new_route_name") if dispatch_obj else ""),
                             "completed_at": now_iso,
                         }
+                        if dispatch_obj and dispatch_obj.get("ml_features"):
+                            completed_training_samples.append(
+                                (
+                                    b["bus_id"],
+                                    str(dispatch_obj.get("origin_stop_id") or arrived_stop),
+                                    str(dispatch_obj.get("dest_stop_id") or arrived_stop),
+                                    dict(dispatch_obj["ml_features"]),
+                                    min(99.0, float(dispatch_obj.get("ml_score") or 85.0) + 3.0),
+                                )
+                            )
                         conn.execute(
                             """
                             UPDATE buses
@@ -299,6 +311,17 @@ class AdminMLEngine:
             conn.commit()
         finally:
             conn.close()
+
+        for b_id, orig_s, dest_s, feats, rew in completed_training_samples:
+            record_training_sample(
+                bus_id=b_id,
+                origin_stop_id=orig_s,
+                dest_stop_id=dest_s,
+                features=feats,
+                reward_score=rew,
+                source="COMPLETED",
+                db_path=db_path,
+            )
 
     def reconcile_sensors_and_tickets(self, db_path: str = DEFAULT_DB_PATH) -> None:
         """
@@ -672,6 +695,7 @@ class AdminMLEngine:
         """
         conn = get_connection(db_path)
         try:
+            ensure_bus_columns(conn)
             ensure_recommendation_columns(conn)
             conf, total_cnt, sr, st, gen, summary = self._compute_corridor_priority(
                 conn, origin_stop_id, dest_stop_id
@@ -690,76 +714,148 @@ class AdminMLEngine:
                 (origin_stop_id, dest_stop_id),
             ).fetchone()
 
+            # Load live fleet, stops, routes & corridor waiting riders for ML inference
+            stops_list = [dict(s) for s in conn.execute("SELECT * FROM stops;").fetchall()]
+            stop_by_id = {s["stop_id"]: s for s in stops_list}
+            origin_stop = stop_by_id[origin_stop_id]
+            dest_stop = stop_by_id[dest_stop_id]
+
+            routes_list = []
+            for r in conn.execute("SELECT * FROM routes;").fetchall():
+                rd = dict(r)
+                rd["ordered_stop_ids"] = json.loads(rd["ordered_stop_ids"])
+                routes_list.append(rd)
+
+            buses_list = []
+            for b in conn.execute("SELECT * FROM buses ORDER BY bus_id ASC;").fetchall():
+                bd = dict(b)
+                disp_raw = bd.get("dispatch_assignment_json")
+                bd["dispatch_assignment"] = json.loads(disp_raw) if disp_raw else None
+                bd["route_id"] = (
+                    "DYNAMIC"
+                    if (bd["dispatch_assignment"] or bd.get("stops_json"))
+                    and bd.get("status") in ("REROUTED", "SHORT_TURN")
+                    else bd["assigned_route_id"]
+                )
+                buses_list.append(bd)
+
+            waiting_reqs = [
+                dict(w)
+                for w in conn.execute(
+                    """
+                    SELECT * FROM passenger_requests
+                    WHERE origin_stop_id = ? AND dest_stop_id = ? AND status IN ('WAITING', 'DISPATCHED');
+                    """,
+                    (origin_stop_id, dest_stop_id),
+                ).fetchall()
+            ]
+
+            other_pending_bus_ids = {
+                r["bus_id"]
+                for r in conn.execute(
+                    """
+                    SELECT bus_id FROM recommendations
+                    WHERE admin_decision = 'PENDING'
+                      AND NOT (COALESCE(corridor_origin_id, '') = ? AND COALESCE(corridor_dest_id, '') = ?);
+                    """,
+                    (origin_stop_id, dest_stop_id),
+                ).fetchall()
+            }
+
+            ml_pick = select_best_bus_and_route(
+                origin_stop=origin_stop,
+                dest_stop=dest_stop,
+                waiting_requests=waiting_reqs,
+                buses=buses_list,
+                stops=stops_list,
+                routes=routes_list,
+                exclude_bus_ids=other_pending_bus_ids,
+                db_path=db_path,
+            )
+
+            chosen_bus_id = ml_pick["bus_id"]
+            from_route_id = ml_pick["from_route_id"]
+            proposed_stops = ml_pick["proposed_stops"]
+            ml_score = ml_pick["ml_score"]
+            ml_reason = ml_pick["ml_reason"]
+            ml_features_json = json.dumps(ml_pick["features"])
+
+            target_route = next(
+                (
+                    r
+                    for r in routes_list
+                    if r["route_id"] != from_route_id and origin_stop_id in r["ordered_stop_ids"]
+                ),
+                None,
+            )
+            if not target_route:
+                target_route = next(
+                    (r for r in routes_list if origin_stop_id in r["ordered_stop_ids"]),
+                    routes_list[0],
+                )
+            to_route_id = target_route["route_id"]
+
+            chosen_bus_obj = next(b for b in buses_list if b["bus_id"] == chosen_bus_id)
+            donor_occ = (int(chosen_bus_obj["sensor_occupancy"]) / max(1, int(chosen_bus_obj["capacity"]))) * 100.0
+            donor_impact = round(max(2.5, min(12.0, donor_occ * 0.14)), 1)
+
             if existing:
+                if existing["bus_id"] != chosen_bus_id:
+                    conn.execute(
+                        "UPDATE buses SET proposed_route_stops = NULL WHERE bus_id = ?;",
+                        (existing["bus_id"],),
+                    )
                 conn.execute(
                     """
                     UPDATE recommendations
-                    SET confidence_score = ?,
+                    SET bus_id = ?,
+                        from_route_id = ?,
+                        to_route_id = ?,
+                        proposed_stops_json = ?,
+                        confidence_score = ?,
                         projected_wait_reduction_pct = ?,
+                        donor_route_impact_pct = ?,
                         waiting_count = ?,
                         senior_count = ?,
                         student_count = ?,
                         general_count = ?,
                         reason = ?,
+                        ml_reason = ?,
+                        ml_score = ?,
+                        ml_features_json = ?,
                         updated_at = ?
                     WHERE rec_id = ?;
                     """,
-                    (conf, conf, total_cnt, sr, st, gen, summary, now_iso, existing["rec_id"]),
+                    (
+                        chosen_bus_id,
+                        from_route_id,
+                        to_route_id,
+                        json.dumps(proposed_stops),
+                        conf,
+                        conf,
+                        donor_impact,
+                        total_cnt,
+                        sr,
+                        st,
+                        gen,
+                        summary,
+                        ml_reason,
+                        ml_score,
+                        ml_features_json,
+                        now_iso,
+                        existing["rec_id"],
+                    ),
                 )
                 conn.execute(
                     "UPDATE buses SET proposed_route_stops = ? WHERE bus_id = ?;",
-                    (existing["proposed_stops_json"], existing["bus_id"]),
+                    (json.dumps(proposed_stops), chosen_bus_id),
                 )
                 conn.commit()
                 return dict(
                     conn.execute("SELECT * FROM recommendations WHERE rec_id = ?;", (existing["rec_id"],)).fetchone()
                 )
 
-            # Pick lowest-loaded bus not already in a PENDING recommendation (or fallback to lowest-load bus)
-            pending_bus_ids = {
-                r["bus_id"]
-                for r in conn.execute(
-                    "SELECT bus_id FROM recommendations WHERE admin_decision = 'PENDING';"
-                ).fetchall()
-            }
-            all_buses = conn.execute(
-                "SELECT * FROM buses ORDER BY sensor_occupancy ASC, bus_id ASC;"
-            ).fetchall()
-            donor_bus = next(
-                (b for b in all_buses if b["bus_id"] not in pending_bus_ids),
-                all_buses[0],
-            )
-
-            from_route_id = donor_bus["assigned_route_id"]
-            routes = conn.execute("SELECT * FROM routes;").fetchall()
-            target_route = next(
-                (
-                    r
-                    for r in routes
-                    if r["route_id"] != from_route_id
-                    and origin_stop_id in json.loads(r["ordered_stop_ids"])
-                ),
-                None,
-            )
-            if not target_route:
-                target_route = next(
-                    (r for r in routes if origin_stop_id in json.loads(r["ordered_stop_ids"])),
-                    routes[0],
-                )
-            to_route_id = target_route["route_id"]
-
-            raw_seq = [donor_bus["current_stop_id"], origin_stop_id, dest_stop_id]
-            proposed_stops: List[str] = []
-            for sid in raw_seq:
-                if sid and (not proposed_stops or proposed_stops[-1] != sid):
-                    proposed_stops.append(sid)
-            if len(proposed_stops) < 2:
-                proposed_stops = [origin_stop_id, dest_stop_id]
-
             rec_id = f"REC_{uuid.uuid4().hex[:8].upper()}"
-            donor_occ = (int(donor_bus["sensor_occupancy"]) / max(1, int(donor_bus["capacity"]))) * 100.0
-            donor_impact = round(max(2.5, min(12.0, donor_occ * 0.14)), 1)
-
             conn.execute(
                 """
                 INSERT INTO recommendations (
@@ -767,12 +863,13 @@ class AdminMLEngine:
                     proposed_stops_json, projected_wait_reduction_pct,
                     donor_route_impact_pct, admin_decision,
                     confidence_score, waiting_count, senior_count, student_count,
-                    general_count, corridor_origin_id, corridor_dest_id, updated_at
-                ) VALUES (?, ?, ?, ?, 'EVENT_SURGE_DISPATCH', ?, ?, ?, ?, 'PENDING', ?, ?, ?, ?, ?, ?, ?, ?);
+                    general_count, corridor_origin_id, corridor_dest_id,
+                    ml_reason, ml_score, ml_features_json, updated_at
+                ) VALUES (?, ?, ?, ?, 'EVENT_SURGE_DISPATCH', ?, ?, ?, ?, 'PENDING', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
                 """,
                 (
                     rec_id,
-                    donor_bus["bus_id"],
+                    chosen_bus_id,
                     from_route_id,
                     to_route_id,
                     summary,
@@ -786,12 +883,15 @@ class AdminMLEngine:
                     gen,
                     origin_stop_id,
                     dest_stop_id,
+                    ml_reason,
+                    ml_score,
+                    ml_features_json,
                     now_iso,
                 ),
             )
             conn.execute(
                 "UPDATE buses SET proposed_route_stops = ? WHERE bus_id = ?;",
-                (json.dumps(proposed_stops), donor_bus["bus_id"]),
+                (json.dumps(proposed_stops), chosen_bus_id),
             )
             conn.commit()
             return dict(
@@ -929,6 +1029,13 @@ class AdminMLEngine:
                 )
                 dispatch_seq = max(max(existing_seqs, default=0) + 1, accepted_cnt)
 
+                ml_feats = (
+                    json.loads(rec["ml_features_json"])
+                    if rec["ml_features_json"]
+                    else None
+                )
+                ml_score_val = float(rec["ml_score"] or rec["confidence_score"] or 82.0)
+
                 dispatch_assignment = {
                     "rec_id": rec_id,
                     "dispatch_id": rec_id,
@@ -949,6 +1056,8 @@ class AdminMLEngine:
                     "pickup_stop_name": origin_name,
                     "dropoff_stop_id": dest_stop_id,
                     "dropoff_stop_name": dest_name,
+                    "ml_score": ml_score_val,
+                    "ml_features": ml_feats,
                     "passenger_breakdown": {
                         "total": len(pax_rows),
                         "senior": sr_cnt,
@@ -1012,9 +1121,20 @@ class AdminMLEngine:
             updated = dict(
                 conn.execute("SELECT * FROM recommendations WHERE rec_id = ?;", (rec_id,)).fetchone()
             )
-            return updated
         finally:
             conn.close()
+
+        if canonical == "ACCEPTED" and updated.get("ml_features_json"):
+            record_training_sample(
+                bus_id=updated["bus_id"],
+                origin_stop_id=str(updated.get("corridor_origin_id") or ""),
+                dest_stop_id=str(updated.get("corridor_dest_id") or ""),
+                features=json.loads(updated["ml_features_json"]),
+                reward_score=float(updated.get("ml_score") or 85.0),
+                source="APPROVED",
+                db_path=db_path,
+            )
+        return updated
 
     def run_whatif_simulation(
         self, target_stop_id: str, db_path: str = DEFAULT_DB_PATH
@@ -1494,6 +1614,10 @@ class AdminMLEngine:
             ).fetchall():
                 d = dict(r)
                 d["proposed_stops"] = json.loads(d["proposed_stops_json"])
+                d["ml_features"] = (
+                    json.loads(d["ml_features_json"]) if d.get("ml_features_json") else None
+                )
+                d["ml_score"] = round(float(d.get("ml_score") or 0.0), 1)
                 if d.get("corridor_origin_id") and d.get("corridor_dest_id") and d.get("admin_decision") == "PENDING":
                     conf, total_cnt, sr, st, gen, summary = self._compute_corridor_priority(
                         conn, d["corridor_origin_id"], d["corridor_dest_id"]

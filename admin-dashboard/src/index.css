@@ -496,6 +496,30 @@ button {
   color: #fda4af;
 }
 
+.pill-ml {
+  background: rgba(99, 102, 241, 0.14);
+  color: #4f46e5;
+}
+
+[data-theme="dark"] .pill-ml {
+  color: #a5b4fc;
+}
+
+.ml-reason-line {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #4338ca;
+  background: rgba(99, 102, 241, 0.08);
+  padding: 6px 9px;
+  border-radius: 8px;
+  line-height: 1.4;
+}
+
+[data-theme="dark"] .ml-reason-line {
+  color: #c7d2fe;
+  background: rgba(99, 102, 241, 0.18);
+}
+
 .tier-breakdown {
   display: flex;
   flex-wrap: wrap;

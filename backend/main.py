@@ -8,6 +8,7 @@ from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+import ml_router
 import passenger_service as ps
 from ml_admin_engine import AdminMLEngine
 
@@ -94,6 +95,7 @@ async def queue_ticker_loop() -> None:
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     ps.ensure_db_initialized()
+    ml_router.retrain_model()
     admin_engine.reconcile_sensors_and_tickets()
     task = asyncio.create_task(queue_ticker_loop())
     try:

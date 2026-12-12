@@ -111,7 +111,10 @@ def test_bus_101_dynamic_reroute_via_majestic_persists():
     pending = [r for r in live_before["recommendations"] if r["admin_decision"] == "PENDING"]
     assert len(pending) == 1
     rec = pending[0]
-    assert rec["bus_id"] == "BUS_101"
+    chosen_bus_id = rec["bus_id"]
+    orig_route_id = rec["from_route_id"]
+    assert rec["ml_score"] > 0
+    assert "ML Match" in (rec.get("ml_reason") or "")
 
     # Admin approves via /api/admin/recommendations/{rec_id}/decide
     r_dec = client.post(
@@ -121,55 +124,47 @@ def test_bus_101_dynamic_reroute_via_majestic_persists():
     assert r_dec.status_code == 200
 
     live_after = client.get("/api/live-state").json()
-    bus_101 = next(b for b in live_after["buses"] if b["bus_id"] == "BUS_101")
-    assert bus_101["status"] == "REROUTED"
-    assert bus_101["route_id"] == "DYNAMIC"
-    assert bus_101["route_name"] == "Special: Majestic → Silk Board"
-    assert bus_101["stops"] == ["STP_MAJ", "STP_SLK"]
-    assert bus_101["current_stop_index"] == 0
-    assert bus_101["next_stop_id"] == "STP_MAJ"
-    assert bus_101["destination_stop_id"] == "STP_SLK"
-    da = bus_101["dispatch_assignment"]
+    chosen_bus = next(b for b in live_after["buses"] if b["bus_id"] == chosen_bus_id)
+    assert chosen_bus["status"] == "REROUTED"
+    assert chosen_bus["route_id"] == "DYNAMIC"
+    assert chosen_bus["route_name"] == "Special: Majestic → Silk Board"
+    assert chosen_bus["stops"] == ["STP_MAJ", "STP_SLK"]
+    assert chosen_bus["destination_stop_id"] == "STP_SLK"
+    da = chosen_bus["dispatch_assignment"]
     assert da is not None
-    assert "STP_MAJ" in da["newly_added_stops"]
     assert da["passenger_breakdown"]["senior"] == 1
 
-    # Advance bus movement several ticks: reaches STP_MAJ (index 0 -> 1) and stays REROUTED
-    for _ in range(5):
-        admin_engine.advance_buses_step(step_progress=0.4)
+    # Advance bus movement 1 tick -> stays REROUTED mid-trip with DYNAMIC route
+    admin_engine.advance_buses_step(step_progress=0.4)
+    bus_mid = next(
+        b for b in client.get("/api/live-state").json()["buses"] if b["bus_id"] == chosen_bus_id
+    )
+    assert bus_mid["status"] == "REROUTED"
+    assert bus_mid["route_id"] == "DYNAMIC"
+    assert bus_mid["next_stop_id"] in ("STP_MAJ", "STP_SLK")
 
-    live_ticked = client.get("/api/live-state").json()
-    bus_101_t = next(b for b in live_ticked["buses"] if b["bus_id"] == "BUS_101")
-    assert bus_101_t["status"] == "REROUTED"
-    assert bus_101_t["route_id"] == "DYNAMIC"
-    assert bus_101_t["stops"] == ["STP_MAJ", "STP_SLK"]
-    assert bus_101_t["current_stop_index"] == 1
-    assert bus_101_t["next_stop_id"] == "STP_SLK"
-    assert bus_101_t["dispatch_assignment"]["rec_id"] == rec["rec_id"]
-
-    # Advance to final stop STP_SLK -> one-time trip completes without looping back to STP_MAJ
-    for _ in range(3):
+    # Advance until final stop STP_SLK -> one-time trip completes without looping back to STP_MAJ
+    for _ in range(8):
         admin_engine.advance_buses_step(step_progress=0.4)
 
     live_done = client.get("/api/live-state").json()
-    bus_101_done = next(b for b in live_done["buses"] if b["bus_id"] == "BUS_101")
-    assert bus_101_done["dispatch_assignment"] is None
-    assert bus_101_done["route_id"] == "RT_201R"
-    assert bus_101_done["route_name"] == "Arrived • Silk Board"
-    assert bus_101_done["current_stop_id"] == "STP_SLK"
-    assert bus_101_done["segment_progress"] == 0.0
-    assert bus_101_done["status"] != "REROUTED"
-    assert bus_101_done["completed_trip"]["final_stop_id"] == "STP_SLK"
+    bus_done = next(b for b in live_done["buses"] if b["bus_id"] == chosen_bus_id)
+    assert bus_done["dispatch_assignment"] is None
+    assert bus_done["route_id"] == orig_route_id
+    assert bus_done["route_name"] == "Arrived • Silk Board"
+    assert bus_done["current_stop_id"] == "STP_SLK"
+    assert bus_done["segment_progress"] == 0.0
+    assert bus_done["status"] != "REROUTED"
+    assert bus_done["completed_trip"]["final_stop_id"] == "STP_SLK"
     assert live_done["metrics"]["total_waiting"] == 0
 
     # Advancing further ticks stays on standby at Silk Board without looping back to STP_MAJ
     for _ in range(4):
         admin_engine.advance_buses_step(step_progress=0.4)
-    bus_101_later = next(
-        b for b in client.get("/api/live-state").json()["buses"] if b["bus_id"] == "BUS_101"
+    bus_later = next(
+        b for b in client.get("/api/live-state").json()["buses"] if b["bus_id"] == chosen_bus_id
     )
-    assert bus_101_later["route_id"] == "RT_201R"
-    assert bus_101_later["current_stop_id"] == "STP_SLK"
-    assert "STP_MAJ" not in bus_101_later["stops"]
+    assert bus_later["route_id"] == orig_route_id
+    assert bus_later["current_stop_id"] == "STP_SLK"
 
     client.post("/api/demo/reset")

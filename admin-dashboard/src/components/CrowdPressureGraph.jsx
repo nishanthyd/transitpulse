@@ -303,6 +303,7 @@ export default function CrowdPressureGraph({
               const isTop = id === topPickId;
               const isBusy = submittingId === id;
               const pct = Number(rec.confidence_score ?? rec.projected_wait_reduction_pct ?? 38);
+              const mlScore = Number(rec.ml_score || 0);
               const badge = getPriorityBadgeStyle(pct);
               const seniorCnt = Number(rec.senior_count ?? 0);
               const studentCnt = Number(rec.student_count ?? 0);
@@ -316,7 +317,12 @@ export default function CrowdPressureGraph({
                   style={{ cursor: "pointer" }}
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                    <span className={`pill ${badge.cls}`}>{badge.label}</span>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                      <span className={`pill ${badge.cls}`}>{badge.label}</span>
+                      {mlScore > 0 && (
+                        <span className="pill pill-ml">ML {Math.round(mlScore)}%</span>
+                      )}
+                    </div>
                     {isTop && (
                       <span className="pill pill-green">
                         <Sparkles size={11} />
@@ -334,6 +340,10 @@ export default function CrowdPressureGraph({
                     <span className="tier-chip">Student: {studentCnt}</span>
                     <span className="tier-chip">General: {generalCnt}</span>
                   </div>
+
+                  {rec.ml_reason && (
+                    <div className="ml-reason-line">{rec.ml_reason}</div>
+                  )}
 
                   <div style={{ fontSize: "0.78rem", color: "var(--muted)" }}>
                     {rec.reason || `From Route ${rec.from_route_code} → Route ${rec.to_route_code}`}
