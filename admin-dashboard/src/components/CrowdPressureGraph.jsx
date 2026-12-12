@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Check, Sparkles } from "lucide-react";
+import { Check } from "lucide-react";
 
 const WIDTH = 880;
 const HEIGHT = 520;
@@ -14,14 +14,61 @@ function buildPolylinePoints(stopIds, stopMap) {
 
 function formatMoveHeadline(rec, stopMap) {
   const stopNames = (rec.proposed_stops || []).map((id) => stopMap[id]?.name).filter(Boolean);
-  const destStop = stopNames[1] || stopNames[0] || `Route ${rec.to_route_code}`;
-  return `Send Bus ${rec.reg_no} to ${destStop}`;
+  const pickupStop =
+    stopMap[rec.corridor_origin_id]?.name || stopNames[1] || stopNames[0] || `Route ${rec.to_route_code}`;
+  return `Send Bus ${rec.reg_no} to ${pickupStop}`;
 }
 
-function getPriorityBadgeStyle(pct) {
-  if (pct >= 80) return { cls: "pill-urgent", label: `${Math.round(pct)}% Urgent` };
-  if (pct >= 60) return { cls: "pill-orange", label: `${Math.round(pct)}% High` };
-  return { cls: "pill-amber", label: `${Math.round(pct)}% Priority` };
+function formatMoveSubtitle(rec, stopMap, busById) {
+  const stopNames = (rec.proposed_stops || []).map((id) => stopMap[id]?.name).filter(Boolean);
+  const originName =
+    stopMap[rec.corridor_origin_id]?.name || stopNames[1] || stopNames[0] || "";
+  const destName =
+    stopMap[rec.corridor_dest_id]?.name ||
+    (stopNames.length > 1 ? stopNames[stopNames.length - 1] : "");
+
+  const corridorPart =
+    originName && destName && originName !== destName
+      ? `${originName} → ${destName}`
+      : originName || `Route ${rec.to_route_code}`;
+
+  let distPart = "";
+  const featDist = rec.ml_features?.distance_to_origin;
+  if (Number.isFinite(Number(featDist))) {
+    distPart = `${Number(featDist).toFixed(1)} km away`;
+  } else if (rec.ml_reason) {
+    const m = String(rec.ml_reason).match(/([\d.]+)\s*km\b/i);
+    if (m) distPart = `${m[1]} km away`;
+  }
+
+  let seatsPart = "";
+  const bus = busById[rec.bus_id];
+  if (bus && Number.isFinite(Number(bus.capacity))) {
+    const freeSeats = Math.max(0, Number(bus.capacity) - Number(bus.sensor_occupancy || 0));
+    seatsPart = `${freeSeats} seats free`;
+  } else if (rec.ml_reason) {
+    const m = String(rec.ml_reason).match(/(\d+)\s*seats free/i);
+    if (m) seatsPart = `${m[1]} seats free`;
+  }
+
+  const seniorCnt = Number(rec.senior_count ?? 0);
+  const studentCnt = Number(rec.student_count ?? 0);
+  const generalCnt = Number(rec.general_count ?? 0);
+  const totalWaiting = Number(rec.waiting_count ?? seniorCnt + studentCnt + generalCnt);
+
+  const tierParts = [];
+  if (seniorCnt > 0) tierParts.push(`${seniorCnt} Senior`);
+  if (studentCnt > 0) tierParts.push(`${studentCnt} Student`);
+  if (generalCnt > 0) tierParts.push(`${generalCnt} General`);
+
+  const waitingPart =
+    totalWaiting > 0
+      ? tierParts.length > 0
+        ? `${totalWaiting} waiting (${tierParts.join(", ")})`
+        : `${totalWaiting} waiting`
+      : "";
+
+  return [corridorPart, distPart, seatsPart, waitingPart].filter(Boolean).join(" • ");
 }
 
 export default function CrowdPressureGraph({
@@ -54,6 +101,7 @@ export default function CrowdPressureGraph({
   }, [topPickId, pendingRecs]);
 
   const stopMap = Object.fromEntries(stops.map((s) => [s.stop_id, s]));
+  const busById = Object.fromEntries((buses || []).map((b) => [b.bus_id, b]));
   const routeCodeById = Object.fromEntries((routes || []).map((r) => [r.route_id, r.route_code]));
   const selectedBus = buses.find((b) => b.bus_id === selectedBusId) || buses[0];
 
@@ -302,12 +350,6 @@ export default function CrowdPressureGraph({
               const id = rec.rec_id || rec.id;
               const isTop = id === topPickId;
               const isBusy = submittingId === id;
-              const pct = Number(rec.confidence_score ?? rec.projected_wait_reduction_pct ?? 38);
-              const mlScore = Number(rec.ml_score || 0);
-              const badge = getPriorityBadgeStyle(pct);
-              const seniorCnt = Number(rec.senior_count ?? 0);
-              const studentCnt = Number(rec.student_count ?? 0);
-              const generalCnt = Number(rec.general_count ?? 0);
 
               return (
                 <div
@@ -316,37 +358,12 @@ export default function CrowdPressureGraph({
                   onClick={() => setSelectedBusId(rec.bus_id)}
                   style={{ cursor: "pointer" }}
                 >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                      <span className={`pill ${badge.cls}`}>{badge.label}</span>
-                      {mlScore > 0 && (
-                        <span className="pill pill-ml">ML {Math.round(mlScore)}%</span>
-                      )}
-                    </div>
-                    {isTop && (
-                      <span className="pill pill-green">
-                        <Sparkles size={11} />
-                        Top Pick
-                      </span>
-                    )}
-                  </div>
-
-                  <div style={{ fontSize: "0.93rem", fontWeight: 600, lineHeight: 1.45 }}>
+                  <div style={{ fontSize: "0.94rem", fontWeight: 700, lineHeight: 1.4 }}>
                     {formatMoveHeadline(rec, stopMap)}
                   </div>
 
-                  <div className="tier-breakdown">
-                    <span className="tier-chip">Senior: {seniorCnt}</span>
-                    <span className="tier-chip">Student: {studentCnt}</span>
-                    <span className="tier-chip">General: {generalCnt}</span>
-                  </div>
-
-                  {rec.ml_reason && (
-                    <div className="ml-reason-line">{rec.ml_reason}</div>
-                  )}
-
-                  <div style={{ fontSize: "0.78rem", color: "var(--muted)" }}>
-                    {rec.reason || `From Route ${rec.from_route_code} → Route ${rec.to_route_code}`}
+                  <div style={{ fontSize: "0.8rem", color: "var(--muted)", lineHeight: 1.45 }}>
+                    {formatMoveSubtitle(rec, stopMap, busById)}
                   </div>
 
                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
