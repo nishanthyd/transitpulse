@@ -2,10 +2,11 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   Bus,
+  ChevronDown,
+  ChevronUp,
   ExternalLink,
   LocateFixed,
   Navigation,
-  QrCode,
   TicketCheck,
   TrainFront,
 } from "lucide-react";
@@ -80,54 +81,6 @@ function MetroStationTrail({ metro }) {
   );
 }
 
-function QrPatternSvg({ value }) {
-  const size = 21;
-  const cells = [];
-  let seed = 2166136261;
-  for (let i = 0; i < value.length; i++) {
-    seed ^= value.charCodeAt(i);
-    seed = Math.imul(seed, 16777619);
-  }
-  const isFinder = (r, c) =>
-    (r < 7 && c < 7) || (r < 7 && c >= size - 7) || (r >= size - 7 && c < 7);
-
-  const finderFilled = (r, c, fr, fc) => {
-    const dr = r - fr;
-    const dc = c - fc;
-    if (dr === 0 || dr === 6 || dc === 0 || dc === 6) return true;
-    if (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4) return true;
-    return false;
-  };
-
-  for (let r = 0; r < size; r++) {
-    for (let c = 0; c < size; c++) {
-      let on = false;
-      if (r < 7 && c < 7) on = finderFilled(r, c, 0, 0);
-      else if (r < 7 && c >= size - 7) on = finderFilled(r, c, 0, size - 7);
-      else if (r >= size - 7 && c < 7) on = finderFilled(r, c, size - 7, 0);
-      else if (!isFinder(r, c)) {
-        seed ^= (r * 31 + c * 17) & 0xff;
-        seed = Math.imul(seed, 16777619) >>> 0;
-        on = (seed % 11) < 5;
-      }
-      if (on) {
-        cells.push(<rect key={`${r}-${c}`} x={c} y={r} width={1} height={1} fill="#0f172a" />);
-      }
-    }
-  }
-  return (
-    <svg
-      viewBox={`-1 -1 ${size + 2} ${size + 2}`}
-      className="qr-svg-box"
-      role="img"
-      aria-label={`Namma Metro QR Ticket ${value}`}
-    >
-      <rect x={-1} y={-1} width={size + 2} height={size + 2} fill="#ffffff" />
-      {cells}
-    </svg>
-  );
-}
-
 export default function App() {
   const [stops, setStops] = useState([]);
   const [originStopId, setOriginStopId] = useState("STP_BSG");
@@ -146,7 +99,8 @@ export default function App() {
   const [eligibleMetro, setEligibleMetro] = useState(null);
   const [activeView, setActiveView] = useState("bus");
   const [metroPageData, setMetroPageData] = useState(null);
-  const [metroTicket, setMetroTicket] = useState(null);
+  const [stationsOpen, setStationsOpen] = useState(false);
+  const [metroToast, setMetroToast] = useState(null);
 
   const activeReqIdRef = useRef(null);
 
@@ -366,16 +320,16 @@ export default function App() {
   const openMetroPage = (metroObj) => {
     if (!metroObj) return;
     setMetroPageData(metroObj);
-    setMetroTicket(null);
+    setStationsOpen(false);
+    setMetroToast(null);
     setError(null);
     setNotice(null);
     setActiveView("metro");
   };
 
-  const handleGenerateMetroTicket = async () => {
+  const handleOpenOfficialMetroApp = async () => {
     if (!metroPageData) return;
     setLoading(true);
-    setError(null);
     try {
       if (activeStatus?.request_id) {
         try {
@@ -386,33 +340,32 @@ export default function App() {
         clearSavedRequest();
         await fetchLiveState();
       }
-      const code = Math.random().toString(36).substring(2, 6).toUpperCase();
-      setMetroTicket({
-        ticketId: `BMRCL-2026-${code}`,
-        boardStation: metroPageData.board_station,
-        exitStation: metroPageData.exit_station,
-        boardLine: metroPageData.board_line,
-        exitLine: metroPageData.exit_line,
-        fare: metroPageData.fare,
-        validMins: 60,
-        issuedAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-      });
+
+      const routeCopy = `${metroPageData.board_station} to ${metroPageData.exit_station}`;
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        try {
+          await navigator.clipboard.writeText(routeCopy);
+        } catch {
+          // ignore clipboard permission blocks
+        }
+      }
+      setMetroToast(
+        `Copied '${metroPageData.board_station} → ${metroPageData.exit_station}' • Opening Namma Metro...`
+      );
+
+      const isAndroid = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+      if (isAndroid) {
+        window.location.href =
+          "intent://#Intent;package=com.aum.nammametro;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dcom.aum.nammametro;end";
+      } else {
+        window.open(
+          "https://play.google.com/store/apps/details?id=com.aum.nammametro",
+          "_blank",
+          "noopener,noreferrer"
+        );
+      }
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleOpenOfficialMetroApp = () => {
-    const isAndroid = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
-    if (isAndroid) {
-      window.location.href =
-        "intent://#Intent;package=com.aum.nammametro;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dcom.aum.nammametro;end";
-    } else {
-      window.open(
-        "https://play.google.com/store/apps/details?id=com.aum.nammametro",
-        "_blank",
-        "noopener,noreferrer"
-      );
     }
   };
 
@@ -578,7 +531,7 @@ export default function App() {
               onClick={() => setActiveView("bus")}
             >
               <ArrowLeft size={16} />
-              Back to Bus
+              Back
             </button>
             <span className="metro-brand-pill">
               <TrainFront size={14} />
@@ -586,118 +539,52 @@ export default function App() {
             </span>
           </div>
 
-          <div className="metro-hero-card">
-            <div className="metro-hero-eyebrow">PRE-FILLED METRO JOURNEY</div>
-            <div className="metro-hero-stations">
-              <div className="metro-station-block">
-                <span className="metro-station-dir">FROM STATION</span>
-                <div className="metro-station-name">{metroPageData.board_station}</div>
-                <span className={`metro-line-pill ${lineClassFor(metroPageData.board_line)}`}>
-                  {metroPageData.board_line}
-                </span>
-              </div>
-              <div className="metro-hero-divider">→</div>
-              <div className="metro-station-block" style={{ textAlign: "right", alignItems: "flex-end" }}>
-                <span className="metro-station-dir">TO STATION</span>
-                <div className="metro-station-name">{metroPageData.exit_station}</div>
-                <span className={`metro-line-pill ${lineClassFor(metroPageData.exit_line)}`}>
-                  {metroPageData.exit_line}
-                </span>
-              </div>
+          <div className="metro-summary-card">
+            <div className="metro-summary-route">
+              {metroPageData.board_station} → {metroPageData.exit_station}
             </div>
-
-            {metroPageData.needs_interchange && (
-              <div className="metro-interchange-alert">
-                <strong>Interchange Alert:</strong> Change from {metroPageData.board_line} to{" "}
-                {metroPageData.exit_line} at{" "}
-                <strong>Nadaprabhu Kempegowda Station, Majestic (Platform 1/2)</strong>
-              </div>
-            )}
-          </div>
-
-          <div className="metro-section-card">
-            <div className="metro-section-header">
-              <span>Station-by-Station Route</span>
-              <span>
-                {metroPageData.station_count} stops • ~{metroPageData.eta_mins} mins
+            <div className="metro-summary-meta">
+              <span
+                className={`metro-line-pill ${
+                  metroPageData.needs_interchange
+                    ? "interchange"
+                    : lineClassFor(metroPageData.board_line)
+                }`}
+              >
+                {metroPageData.line_summary || metroPageData.board_line}
+              </span>
+              <span className="metro-summary-fare">
+                ~{metroPageData.eta_mins} mins • ₹{metroPageData.fare}
               </span>
             </div>
-            <MetroStationTrail metro={metroPageData} />
           </div>
 
           <div className="metro-section-card">
-            <div className="metro-section-header">
-              <span>Pre-Filled Fare Summary</span>
-              <span className="metro-discount-pill">5% QR Discount Applied</span>
-            </div>
-            <div className="metro-fare-row">
-              <div>
-                <div style={{ fontWeight: 700, color: "#0f172a", fontSize: "0.95rem" }}>
-                  1 Adult QR Ticket
-                </div>
-                <div style={{ fontSize: "0.78rem", color: "#64748b" }}>
-                  {metroPageData.board_station} → {metroPageData.exit_station} (
-                  {PRIORITY_TEXT[activeStatus?.priority_type || priorityType] || "Standard"})
-                </div>
-              </div>
-              <div className="metro-fare-amount">₹{metroPageData.fare}</div>
-            </div>
-          </div>
-
-          {metroTicket && (
-            <div className="metro-qr-ticket-card">
-              <div className="metro-qr-ticket-head">
-                <span className="metro-qr-title">
-                  <QrCode size={16} />
-                  Namma Metro Digital QR Ticket
-                </span>
-                <span className="metro-qr-valid">Valid for {metroTicket.validMins} mins</span>
-              </div>
-
-              <div className="metro-qr-body">
-                <QrPatternSvg value={metroTicket.ticketId} />
-                <div className="metro-qr-meta">
-                  <div className="metro-qr-id">{metroTicket.ticketId}</div>
-                  <div style={{ fontWeight: 700, color: "#0f172a", fontSize: "0.92rem" }}>
-                    {metroTicket.boardStation} → {metroTicket.exitStation}
-                  </div>
-                  <div style={{ fontSize: "0.78rem", color: "#475569" }}>
-                    {metroTicket.boardLine}
-                    {metroTicket.exitLine !== metroTicket.boardLine
-                      ? ` → ${metroTicket.exitLine}`
-                      : ""}
-                  </div>
-                  <div className="metro-qr-paid">
-                    Paid ₹{metroTicket.fare} • Issued {metroTicket.issuedAt}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          <div className="metro-page-actions">
-            {!metroTicket && (
-              <button
-                type="button"
-                className="btn-metro-primary"
-                onClick={handleGenerateMetroTicket}
-                disabled={loading}
-              >
-                <QrCode size={17} />
-                {loading
-                  ? "Generating QR Ticket..."
-                  : "Generate Metro QR Ticket & Switch to Metro"}
-              </button>
-            )}
             <button
               type="button"
-              className="btn-metro-official"
-              onClick={handleOpenOfficialMetroApp}
+              className="metro-dropdown-btn"
+              onClick={() => setStationsOpen((open) => !open)}
+              aria-expanded={stationsOpen}
             >
-              <ExternalLink size={15} />
-              Open Official Namma Metro App ↗
+              <span>
+                Station-by-Station Route ({(metroPageData.stations || []).length} stops)
+              </span>
+              {stationsOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
             </button>
+            {stationsOpen && <MetroStationTrail metro={metroPageData} />}
           </div>
+
+          {metroToast && <div className="metro-toast-pill">{metroToast}</div>}
+
+          <button
+            type="button"
+            className="btn-metro-primary"
+            onClick={handleOpenOfficialMetroApp}
+            disabled={loading}
+          >
+            <ExternalLink size={16} />
+            Open Namma Metro App ↗
+          </button>
         </div>
       ) : (
         <>

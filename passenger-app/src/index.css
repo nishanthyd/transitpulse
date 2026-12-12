@@ -437,6 +437,12 @@ button {
   border: 1px solid rgba(147, 51, 234, 0.3);
 }
 
+.metro-line-pill.interchange {
+  background: rgba(148, 163, 184, 0.16);
+  color: #e2e8f0;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
+
 .metro-line-arrow {
   color: #94a3b8;
   font-weight: 700;
@@ -631,10 +637,10 @@ button {
   border-radius: 999px;
 }
 
-.metro-hero-card {
+.metro-summary-card {
   background: #0f172a;
   border: 1px solid #1e293b;
-  border-radius: 18px;
+  border-radius: 16px;
   padding: 18px;
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
   display: flex;
@@ -642,55 +648,25 @@ button {
   gap: 12px;
 }
 
-.metro-hero-eyebrow {
-  font-size: 0.69rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: #94a3b8;
+.metro-summary-route {
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: #f8fafc;
+  letter-spacing: -0.01em;
 }
 
-.metro-hero-stations {
+.metro-summary-meta {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  flex-wrap: wrap;
 }
 
-.metro-station-block {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  flex: 1;
-}
-
-.metro-station-dir {
-  font-size: 0.68rem;
+.metro-summary-fare {
+  font-size: 0.92rem;
   font-weight: 700;
-  color: #94a3b8;
-}
-
-.metro-station-name {
-  font-size: 1.04rem;
-  font-weight: 800;
-  color: #f8fafc;
-}
-
-.metro-hero-divider {
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: #64748b;
-}
-
-.metro-interchange-alert {
-  background: #18181b;
-  border: 1px solid #27272a;
-  border-left: 3px solid #a855f7;
-  border-radius: 10px;
-  padding: 10px 12px;
-  font-size: 0.81rem;
-  line-height: 1.45;
-  color: #cbd5e1;
+  color: #6ee7b7;
 }
 
 .metro-section-card {
@@ -698,131 +674,34 @@ button {
   border: 1px solid #1e293b;
   border-radius: 16px;
   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
-  padding: 16px;
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
-.metro-section-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 0.78rem;
+.metro-dropdown-btn {
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 2px 0;
+  color: #e2e8f0;
+  font-size: 0.85rem;
   font-weight: 700;
-  color: #94a3b8;
-}
-
-.metro-discount-pill {
-  background: rgba(16, 185, 129, 0.18);
-  color: #6ee7b7;
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 0.71rem;
-  font-weight: 700;
-}
-
-.metro-fare-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.metro-fare-row > div:first-child > div:first-child {
-  color: #f8fafc !important;
-}
-
-.metro-fare-row > div:first-child > div:last-child {
-  color: #94a3b8 !important;
-}
-
-.metro-fare-amount {
-  font-size: 1.5rem;
-  font-weight: 800;
-  color: #6ee7b7;
-}
-
-.metro-qr-ticket-card {
-  background: #0f172a;
-  border: 1px solid #334155;
-  border-radius: 18px;
-  padding: 16px;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.metro-qr-ticket-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  flex-wrap: wrap;
 }
 
-.metro-qr-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: #f8fafc;
-}
-
-.metro-qr-valid {
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: #6ee7b7;
-  background: rgba(16, 185, 129, 0.18);
-  padding: 3px 9px;
-  border-radius: 999px;
-}
-
-.metro-qr-body {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.qr-svg-box {
-  width: 96px;
-  height: 96px;
-  flex-shrink: 0;
+.metro-toast-pill {
+  background: #18181b;
   border: 1px solid #334155;
-  border-radius: 10px;
-  background: #ffffff;
-}
-
-.metro-qr-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.metro-qr-meta > div {
-  color: #e2e8f0 !important;
-}
-
-.metro-qr-id {
-  font-size: 0.76rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: #d8b4fe !important;
-}
-
-.metro-qr-paid {
-  font-size: 0.76rem;
-  font-weight: 700;
-  color: #6ee7b7 !important;
-  margin-top: 2px;
-}
-
-.metro-page-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  color: #6ee7b7;
+  border-radius: 12px;
+  padding: 10px 13px;
+  font-size: 0.82rem;
+  font-weight: 600;
 }
 
 .btn-metro-primary {
@@ -847,23 +726,4 @@ button {
 .btn-metro-primary:disabled {
   opacity: 0.6;
   cursor: not-allowed;
-}
-
-.btn-metro-official {
-  width: 100%;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  border-radius: 12px;
-  padding: 12px 14px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-}
-
-.btn-metro-official:hover {
-  background: var(--subtle);
 }
