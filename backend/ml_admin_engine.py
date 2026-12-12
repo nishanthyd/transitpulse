@@ -895,8 +895,27 @@ class AdminMLEngine:
                 st_cnt = sum(1 for p in pax_rows if p["priority_type"] == "STUDENT")
                 gen_cnt = sum(1 for p in pax_rows if p["priority_type"] == "GENERAL")
 
+                existing_seqs = []
+                for b_seq in conn.execute(
+                    "SELECT dispatch_assignment_json FROM buses WHERE dispatch_assignment_json IS NOT NULL;"
+                ).fetchall():
+                    try:
+                        existing_seqs.append(
+                            int(json.loads(b_seq["dispatch_assignment_json"]).get("dispatch_seq") or 0)
+                        )
+                    except Exception:
+                        pass
+                accepted_cnt = int(
+                    conn.execute(
+                        "SELECT COUNT(*) AS cnt FROM recommendations WHERE admin_decision = 'ACCEPTED';"
+                    ).fetchone()["cnt"]
+                )
+                dispatch_seq = max(max(existing_seqs, default=0) + 1, accepted_cnt)
+
                 dispatch_assignment = {
                     "rec_id": rec_id,
+                    "dispatch_id": rec_id,
+                    "dispatch_seq": dispatch_seq,
                     "bus_id": rec["bus_id"],
                     "reg_no": bus_row["reg_no"] if bus_row else rec["bus_id"],
                     "old_route_id": rec["from_route_id"],
@@ -1400,7 +1419,13 @@ class AdminMLEngine:
                 stops_raw = d.get("stops_json")
                 explicit_stops = json.loads(stops_raw) if stops_raw else None
                 rt = routes_by_id.get(d["assigned_route_id"], {})
-                is_dynamic = bool(dispatch_obj or explicit_stops)
+                is_dynamic = bool(
+                    (dispatch_obj or explicit_stops)
+                    and d.get("status") in ("REROUTED", "SHORT_TURN")
+                )
+                if not is_dynamic:
+                    dispatch_obj = None
+                    explicit_stops = None
                 bus_stops = (
                     explicit_stops
                     or (dispatch_obj.get("updated_stops") if dispatch_obj else None)

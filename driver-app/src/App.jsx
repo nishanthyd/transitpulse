@@ -32,9 +32,10 @@ export default function App() {
   const [dismissedSig, setDismissedSig] = useState(null);
   const [dismissedCompletedAt, setDismissedCompletedAt] = useState(null);
 
-  const lastHandledRecIdRef = useRef(null);
-  const lastApprovedAtRef = useRef(null);
-  const prevStatusByBusRef = useRef({});
+  const lastHandledDispatchIdRef = useRef(null);
+  const lastDispatchSeqRef = useRef(0);
+  const lastApprovedAtRef = useRef("");
+  const latestDispatchInfoRef = useRef({ id: null, seq: 0, at: "" });
   const initializedRef = useRef(false);
   const autoSwitchRef = useRef(true);
 
@@ -46,101 +47,70 @@ export default function App() {
     if (!data) return;
     const rawBuses = data.buses || data.admin_overview?.buses || [];
     const rawStops = data.stops || data.admin_overview?.stops || [];
-    const rawRecs = data.recommendations || data.admin_overview?.recommendations || [];
 
     const nextBuses = [...rawBuses];
     const nextStops = [...rawStops];
-    const nextRecs = [...rawRecs];
 
-    const latestAccepted = nextRecs.find((r) => r.admin_decision === "ACCEPTED");
-    const dispatchedWithTime = nextBuses
-      .filter((b) => b.dispatch_assignment?.approved_at)
-      .sort((a, b) =>
-        String(b.dispatch_assignment.approved_at).localeCompare(
-          String(a.dispatch_assignment.approved_at)
-        )
-      );
-    const latestDispatchedBus = dispatchedWithTime[0] || null;
-    const latestApprovedAt = latestDispatchedBus?.dispatch_assignment?.approved_at || null;
+    // Identify the single newest active dispatch unambiguously by (dispatch_seq DESC, approved_at DESC)
+    const activeDispatched = nextBuses
+      .filter((b) => b.dispatch_assignment && (b.route_id === "DYNAMIC" || b.status === "REROUTED" || b.status === "SHORT_TURN"))
+      .sort((a, b) => {
+        const seqDiff =
+          Number(b.dispatch_assignment?.dispatch_seq || 0) -
+          Number(a.dispatch_assignment?.dispatch_seq || 0);
+        if (seqDiff !== 0) return seqDiff;
+        return String(b.dispatch_assignment?.approved_at || "").localeCompare(
+          String(a.dispatch_assignment?.approved_at || "")
+        );
+      });
 
-    // On first snapshot, seed refs without overriding manual selection later
+    const newestBus = activeDispatched[0] || null;
+    const newestDa = newestBus?.dispatch_assignment || null;
+    const newestId = newestDa ? (newestDa.rec_id || newestDa.dispatch_id || newestDa.approved_at) : null;
+    const newestSeq = Number(newestDa?.dispatch_seq || 0);
+    const newestAt = String(newestDa?.approved_at || "");
+
+    latestDispatchInfoRef.current = { id: newestId, seq: newestSeq, at: newestAt };
+
+    // On first snapshot, seed dispatch lock refs without overriding manual selection later
     if (!initializedRef.current) {
       initializedRef.current = true;
-      if (latestAccepted?.rec_id) {
-        lastHandledRecIdRef.current = latestAccepted.rec_id;
-      }
-      if (latestApprovedAt) {
-        lastApprovedAtRef.current = latestApprovedAt;
-      }
-      const initStatuses = {};
-      for (const b of nextBuses) {
-        initStatuses[b.bus_id] = b.status;
-      }
-      prevStatusByBusRef.current = initStatuses;
+      lastHandledDispatchIdRef.current = newestId;
+      lastDispatchSeqRef.current = newestSeq;
+      lastApprovedAtRef.current = newestAt;
 
       setBuses(nextBuses);
       setStops(nextStops);
       setSelectedRegNo((curr) => {
         if (curr && nextBuses.some((b) => b.reg_no === curr)) return curr;
-        if (latestDispatchedBus) return latestDispatchedBus.reg_no;
-        if (latestAccepted) {
-          const recBus = nextBuses.find((b) => b.bus_id === latestAccepted.bus_id);
-          if (recBus) return recBus.reg_no;
-        }
-        const rerouted = nextBuses.find(
-          (b) => b.status === "REROUTED" || b.status === "SHORT_TURN" || b.dispatch_assignment
-        );
-        if (rerouted) return rerouted.reg_no;
+        if (newestBus) return newestBus.reg_no;
         return nextBuses[0]?.reg_no || null;
       });
       return;
     }
 
-    // Auto-switch to the bus with the latest dispatch_assignment.approved_at (or brand-new ACCEPTED rec)
+    // Single-fire auto-switch: ONLY fire when a strictly newer dispatch appears
     let targetRegToSwitch = null;
-    if (latestApprovedAt && latestApprovedAt !== lastApprovedAtRef.current) {
-      lastApprovedAtRef.current = latestApprovedAt;
-      if (latestAccepted?.rec_id) {
-        lastHandledRecIdRef.current = latestAccepted.rec_id;
-      }
-      targetRegToSwitch = latestDispatchedBus.reg_no;
-    } else if (latestAccepted?.rec_id && latestAccepted.rec_id !== lastHandledRecIdRef.current) {
-      lastHandledRecIdRef.current = latestAccepted.rec_id;
-      const recBus = nextBuses.find((b) => b.bus_id === latestAccepted.bus_id);
-      if (recBus) {
-        targetRegToSwitch = recBus.reg_no;
-      }
-    } else {
-      for (const b of nextBuses) {
-        const daRecId = b.dispatch_assignment?.rec_id;
-        if (daRecId && daRecId !== lastHandledRecIdRef.current) {
-          lastHandledRecIdRef.current = daRecId;
-          targetRegToSwitch = b.reg_no;
-          break;
-        }
-        const prevSt = prevStatusByBusRef.current[b.bus_id];
-        if (
-          prevSt &&
-          prevSt !== "REROUTED" &&
-          prevSt !== "SHORT_TURN" &&
-          (b.status === "REROUTED" || b.status === "SHORT_TURN")
-        ) {
-          targetRegToSwitch = b.reg_no;
-          break;
-        }
-      }
-    }
+    if (autoSwitchRef.current && newestBus) {
+      const isNewerBySeq = newestSeq > 0 && newestSeq > lastDispatchSeqRef.current;
+      const isNewerByTime =
+        newestSeq === 0 &&
+        Boolean(newestId) &&
+        newestId !== lastHandledDispatchIdRef.current &&
+        newestAt > (lastApprovedAtRef.current || "");
 
-    const nextStatuses = {};
-    for (const b of nextBuses) {
-      nextStatuses[b.bus_id] = b.status;
+      if (isNewerBySeq || isNewerByTime) {
+        lastHandledDispatchIdRef.current = newestId;
+        lastDispatchSeqRef.current = newestSeq;
+        lastApprovedAtRef.current = newestAt;
+        targetRegToSwitch = newestBus.reg_no;
+      }
     }
-    prevStatusByBusRef.current = nextStatuses;
 
     setBuses(nextBuses);
     setStops(nextStops);
 
-    if (autoSwitchRef.current && targetRegToSwitch) {
+    if (targetRegToSwitch) {
       setDismissedSig(null);
       setSelectedRegNo(targetRegToSwitch);
     }
@@ -322,6 +292,10 @@ export default function App() {
             className="bus-picker"
             value={activeBus.reg_no}
             onChange={(e) => {
+              // Lock onto current latest dispatch so polling doesn't override manual selection
+              lastHandledDispatchIdRef.current = latestDispatchInfoRef.current.id;
+              lastDispatchSeqRef.current = latestDispatchInfoRef.current.seq;
+              lastApprovedAtRef.current = latestDispatchInfoRef.current.at;
               setDismissedSig(null);
               setSelectedRegNo(e.target.value);
             }}

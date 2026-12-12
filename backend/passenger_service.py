@@ -503,7 +503,13 @@ def get_live_snapshot(db_path: str = DEFAULT_DB_PATH) -> Dict[str, Any]:
             stops_raw = b.get("stops_json")
             explicit_stops = json.loads(stops_raw) if stops_raw else None
             rt = routes_map.get(b["assigned_route_id"], {})
-            is_dynamic = bool(dispatch_obj or explicit_stops)
+            is_dynamic = bool(
+                (dispatch_obj or explicit_stops)
+                and b.get("status") in ("REROUTED", "SHORT_TURN")
+            )
+            if not is_dynamic:
+                dispatch_obj = None
+                explicit_stops = None
             bus_stops = (
                 explicit_stops
                 or (dispatch_obj.get("updated_stops") if dispatch_obj else None)
