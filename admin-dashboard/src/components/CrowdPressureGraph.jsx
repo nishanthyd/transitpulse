@@ -33,8 +33,6 @@ export default function CrowdPressureGraph({
   onDecide,
   submittingId,
   theme = "light",
-  selectedStopId = null,
-  onSelectStop = null,
 }) {
   // Show all PENDING recommendations directly from backend (newest first)
   const pendingRecs = recommendations.filter((r) => r.admin_decision === "PENDING");
@@ -158,25 +156,8 @@ export default function CrowdPressureGraph({
               ? "#f59e0b"
               : "#10b981";
 
-            const isSelectedStop = selectedStopId === stop.stop_id;
-
             return (
-              <g
-                key={stop.stop_id}
-                onClick={() => onSelectStop && onSelectStop(stop.stop_id)}
-                style={{ cursor: onSelectStop ? "pointer" : "default" }}
-              >
-                {isSelectedStop && (
-                  <circle
-                    cx={stop.graph_x}
-                    cy={stop.graph_y}
-                    r={radius + 9}
-                    fill="none"
-                    stroke={isDark ? "#38bdf8" : "#2563eb"}
-                    strokeWidth={2}
-                    strokeDasharray="4 3"
-                  />
-                )}
+              <g key={stop.stop_id}>
                 {isSurge && (
                   <circle
                     cx={stop.graph_x}
@@ -299,7 +280,7 @@ export default function CrowdPressureGraph({
 
         {pendingRecs.length === 0 ? (
           <p style={{ margin: 0, fontSize: "0.86rem", color: "var(--muted)", lineHeight: 1.55 }}>
-            All routes look balanced. Request a bus in the Passenger app or use <strong>Test Scenarios ▾</strong>.
+            All routes look balanced. New passenger requests will appear here automatically.
           </p>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 12, maxHeight: 540, overflowY: "auto" }}>

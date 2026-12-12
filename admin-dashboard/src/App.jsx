@@ -1,17 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  AlertTriangle,
   BarChart2,
-  ChevronDown,
-  Flame,
   Map,
   Menu,
   Moon,
   RotateCcw,
   Sliders,
   Sun,
-  TicketX,
-  WifiOff,
 } from "lucide-react";
 import { adminApi, WS_URL } from "./api.js";
 import CrowdPressureGraph from "./components/CrowdPressureGraph.jsx";
@@ -28,12 +23,9 @@ export default function App() {
   const [overview, setOverview] = useState(null);
   const [activeTab, setActiveTab] = useState("map");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [wsLive, setWsLive] = useState(false);
   const [loading, setLoading] = useState(false);
   const [submittingId, setSubmittingId] = useState(null);
-  const [selectedStopId, setSelectedStopId] = useState("");
-  const [surgeDestStopId, setSurgeDestStopId] = useState("");
   const [toast, setToast] = useState(null);
   const [theme, setTheme] = useState(() => {
     try {
@@ -45,7 +37,6 @@ export default function App() {
   });
 
   const toastTimerRef = useRef(null);
-  const menuRef = useRef(null);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -143,20 +134,12 @@ export default function App() {
     // Continuous 1.5s background poll in addition to /ws/live
     pollTimer = setInterval(fetchLiveState, 1500);
 
-    const handleDocClick = (e) => {
-      if (menuRef.current && !menuRef.current.contains(e.target)) {
-        setMenuOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleDocClick);
-
     return () => {
       disposed = true;
       if (reconnectTimer) clearTimeout(reconnectTimer);
       if (pollTimer) clearInterval(pollTimer);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       if (ws) ws.close();
-      document.removeEventListener("mousedown", handleDocClick);
     };
   }, [applyFreshOverview, fetchLiveState]);
 
@@ -237,45 +220,13 @@ export default function App() {
     }
   };
 
-  const handleDemo = async (trigger) => {
-    setMenuOpen(false);
+  const handleReset = async () => {
     setLoading(true);
     try {
-      const res = await adminApi.triggerDemo(trigger);
+      const res = await adminApi.resetState();
       applyFreshOverview(res.overview);
       await fetchLiveState();
-      showToast(res.message);
-      if (trigger === "ticket_mismatch" || trigger === "over_travel") {
-        setActiveTab("trends");
-      } else if (trigger === "crowd_surge" || trigger === "network_drop") {
-        setActiveTab("map");
-      }
-    } catch (err) {
-      showToast(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSelectStop = (stopId) => {
-    setSelectedStopId(stopId);
-    const allStops = overview?.stops || [];
-    if (!surgeDestStopId || surgeDestStopId === stopId) {
-      const alt = allStops.find((s) => s.stop_id !== stopId);
-      if (alt) setSurgeDestStopId(alt.stop_id);
-    }
-  };
-
-  const handleCrowdSurge = async (stopId, destStopId) => {
-    if (!stopId) return;
-    setMenuOpen(false);
-    setLoading(true);
-    try {
-      const res = await adminApi.simulateCrowdSurge(stopId, destStopId || null);
-      applyFreshOverview(res.overview);
-      await fetchLiveState();
-      showToast(res.message);
-      setActiveTab("map");
+      showToast("Cleared requests and restored initial fleet state.");
     } catch (err) {
       showToast(err.message);
     } finally {
@@ -292,14 +243,6 @@ export default function App() {
   }
 
   const { kpis } = overview;
-  const stopList = overview.stops || [];
-  const effectiveOriginId =
-    stopList.find((s) => s.stop_id === selectedStopId)?.stop_id || stopList[0]?.stop_id || "";
-  const destCandidates = stopList.filter((s) => s.stop_id !== effectiveOriginId);
-  const effectiveDestId =
-    destCandidates.find((s) => s.stop_id === surgeDestStopId)?.stop_id ||
-    destCandidates[0]?.stop_id ||
-    "";
 
   return (
     <div className="app-root" data-theme={theme}>
@@ -335,75 +278,17 @@ export default function App() {
           </span>
         </div>
 
-        <div className="topbar-right" ref={menuRef}>
+        <div className="topbar-right">
           <button
             type="button"
             className="dropdown-btn"
-            onClick={() => setMenuOpen((o) => !o)}
+            onClick={handleReset}
             disabled={loading}
+            title="Clear old requests and restore initial state"
           >
-            Test Scenarios
-            <ChevronDown size={15} />
+            <RotateCcw size={14} />
+            Reset
           </button>
-
-          {menuOpen && (
-            <div className="dropdown-menu">
-              <div className="dropdown-surge-box" onClick={(e) => e.stopPropagation()}>
-                <span className="dropdown-surge-label">Crowd Surge Stop</span>
-                <select
-                  className="dropdown-select"
-                  value={effectiveOriginId}
-                  onChange={(e) => handleSelectStop(e.target.value)}
-                  aria-label="Select crowd surge stop"
-                >
-                  {stopList.map((s) => (
-                    <option key={s.stop_id} value={s.stop_id}>
-                      From: {s.name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  className="dropdown-select"
-                  value={effectiveDestId}
-                  onChange={(e) => setSurgeDestStopId(e.target.value)}
-                  aria-label="Select crowd surge destination"
-                >
-                  {destCandidates.map((s) => (
-                    <option key={s.stop_id} value={s.stop_id}>
-                      To: {s.name}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  className="dropdown-item"
-                  style={{ fontWeight: 600 }}
-                  onClick={() => handleCrowdSurge(effectiveOriginId, effectiveDestId)}
-                >
-                  <Flame size={15} color="#d97706" />
-                  Simulate Crowd Surge
-                </button>
-              </div>
-              <div className="dropdown-divider" />
-              <button type="button" className="dropdown-item" onClick={() => handleDemo("network_drop")}>
-                <WifiOff size={15} color="#e11d48" />
-                Drop Signal
-              </button>
-              <button type="button" className="dropdown-item" onClick={() => handleDemo("ticket_mismatch")}>
-                <TicketX size={15} color="#2563eb" />
-                Ticket Mismatch
-              </button>
-              <button type="button" className="dropdown-item" onClick={() => handleDemo("over_travel")}>
-                <AlertTriangle size={15} color="#d97706" />
-                Over-Travel
-              </button>
-              <div className="dropdown-divider" />
-              <button type="button" className="dropdown-item" onClick={() => handleDemo("reset")}>
-                <RotateCcw size={15} color="#64748b" />
-                Reset Demo
-              </button>
-            </div>
-          )}
         </div>
       </header>
 
@@ -456,8 +341,6 @@ export default function App() {
               onDecide={handleDecide}
               submittingId={submittingId}
               theme={theme}
-              selectedStopId={effectiveOriginId}
-              onSelectStop={handleSelectStop}
             />
           )}
 
