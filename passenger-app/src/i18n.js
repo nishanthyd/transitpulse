@@ -103,6 +103,9 @@ export const TRANSLATIONS = {
     popularStopsHint: "Popular stops",
     popularStationsHint: "Metro stations",
     clearInput: "Clear",
+    metroRouteMap: "Metro Route Line Map",
+    tapForFrom: "Tap any station to set From, then tap To",
+    tapForTo: "Tap destination station",
   },
   kn: {
     brandTitle: "BMTC ಬಸ್ ವಿನಂತಿ",
@@ -206,6 +209,9 @@ export const TRANSLATIONS = {
     popularStopsHint: "ಪ್ರಮುಖ ನಿಲ್ದಾಣಗಳು",
     popularStationsHint: "ಮೆಟ್ರೋ ನಿಲ್ದಾಣಗಳು",
     clearInput: "ತೆರವುಗೊಳಿಸಿ",
+    metroRouteMap: "ಮೆಟ್ರೋ ಮಾರ್ಗ ನಕ್ಷೆ",
+    tapForFrom: "ಮೊದಲು ಹತ್ತುವ ನಿಲ್ದಾಣವನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ",
+    tapForTo: "ಇಳಿಯುವ ನಿಲ್ದಾಣವನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ",
   },
 };
 

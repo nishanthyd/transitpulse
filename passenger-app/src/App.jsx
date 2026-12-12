@@ -21,6 +21,7 @@ import {
   TRANSLATIONS,
 } from "./i18n.js";
 import StopAutocomplete from "./StopAutocomplete.jsx";
+import MetroRouteLineMap from "./MetroRouteLineMap.jsx";
 import {
   computeLocalMetroFallback,
   enrichBusStop,
@@ -207,7 +208,9 @@ export default function App() {
   const [activeView, setActiveView] = useState("bus");
   const [metroPageData, setMetroPageData] = useState(null);
   const [stationsOpen, setStationsOpen] = useState(false);
-  const [allStationsOpen, setAllStationsOpen] = useState(false);
+  const [activeMetroLine, setActiveMetroLine] = useState("Green");
+  const [metroTapStep, setMetroTapStep] = useState("from");
+  const [pendingMetroFrom, setPendingMetroFrom] = useState(null);
   const [metroToast, setMetroToast] = useState(null);
 
   const activeReqIdRef = useRef(null);
@@ -447,8 +450,12 @@ export default function App() {
   const openMetroPage = (metroObj) => {
     if (!metroObj) return;
     setMetroPageData(metroObj);
+    setActiveMetroLine(
+      String(metroObj.board_line || "").toLowerCase().includes("purple") ? "Purple" : "Green"
+    );
+    setMetroTapStep("from");
+    setPendingMetroFrom(metroObj.board_station || null);
     setStationsOpen(false);
-    setAllStationsOpen(false);
     setMetroToast(null);
     setError(null);
     setNotice(null);
@@ -494,6 +501,8 @@ export default function App() {
     const resolved = computeLocalMetroFallback(nextBoard, nextExit);
     if (!resolved) return;
     setMetroPageData(resolved);
+    setMetroTapStep("from");
+    setPendingMetroFrom(resolved.board_station);
     setMetroToast(null);
     passengerApi
       .checkMetro(nextBoard, nextExit, true)
@@ -509,6 +518,24 @@ export default function App() {
         }
       })
       .catch(() => {});
+  };
+
+  const handleMetroMapTap = (stationName) => {
+    if (!metroPageData) return;
+    if (metroTapStep === "from") {
+      setPendingMetroFrom(stationName);
+      setMetroTapStep("to");
+      if (stationName !== metroPageData.exit_station) {
+        const preview = computeLocalMetroFallback(stationName, metroPageData.exit_station);
+        if (preview) setMetroPageData(preview);
+      }
+      return;
+    }
+
+    if (!pendingMetroFrom || stationName === pendingMetroFrom) {
+      return;
+    }
+    handleMetroStationChange(pendingMetroFrom, stationName);
   };
 
   const handleOriginChange = (newOrigin) => {
@@ -950,56 +977,20 @@ export default function App() {
             {stationsOpen && <MetroStationTrail metro={metroPageData} lang={lang} t={t} />}
           </div>
 
-          <div className="metro-section-card">
-            <button
-              type="button"
-              className="metro-dropdown-btn"
-              onClick={() => setAllStationsOpen((open) => !open)}
-              aria-expanded={allStationsOpen}
-            >
-              <span>
-                {t("allMetroStations")} (
-                {metroCatalog.green_line.length + metroCatalog.purple_line.length})
-              </span>
-              {allStationsOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-            </button>
-            {allStationsOpen && (
-              <div className="metro-catalog-lists">
-                <div className="metro-catalog-group">
-                  <div className="metro-catalog-title">
-                    <span className="metro-dot green" />
-                    <span>{t("greenLine")}</span>
-                  </div>
-                  <div className="metro-catalog-chips">
-                    {metroCatalog.green_line.map((st) => (
-                      <span key={`g-${st.name}`} className="metro-station-chip">
-                        {formatStopName(st.name, lang)}
-                        {st.interchange && (
-                          <span className="metro-chip-interchange">{t("interchangeTag")}</span>
-                        )}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-                <div className="metro-catalog-group">
-                  <div className="metro-catalog-title">
-                    <span className="metro-dot purple" />
-                    <span>{t("purpleLine")}</span>
-                  </div>
-                  <div className="metro-catalog-chips">
-                    {metroCatalog.purple_line.map((st) => (
-                      <span key={`p-${st.name}`} className="metro-station-chip">
-                        {formatStopName(st.name, lang)}
-                        {st.interchange && (
-                          <span className="metro-chip-interchange">{t("interchangeTag")}</span>
-                        )}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
+          <MetroRouteLineMap
+            activeLine={activeMetroLine}
+            onChangeLine={setActiveMetroLine}
+            greenStations={metroCatalog.green_line}
+            purpleStations={metroCatalog.purple_line}
+            boardStation={metroPageData.board_station}
+            exitStation={metroPageData.exit_station}
+            activeRouteStations={metroPageData.stations || []}
+            tapStep={metroTapStep}
+            pendingFrom={pendingMetroFrom}
+            onStationTap={handleMetroMapTap}
+            lang={lang}
+            t={t}
+          />
 
           {metroToast && <div className="metro-toast-pill">{metroToast}</div>}
 
