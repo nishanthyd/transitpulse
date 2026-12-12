@@ -45,6 +45,14 @@ def test_admin_overview_whatif_and_recommendation_decision():
     slk = next(s for s in r_surge_slk.json()["overview"]["stops"] if s["stop_id"] == "STP_SLK")
     assert slk["waiting_count"] >= 5
 
+    # Also verify default crowd_surge (omitted body) and basavanagudi_surge alias work cleanly
+    r_surge_default = client.post("/api/demo/crowd_surge")
+    assert r_surge_default.status_code == 200
+    r_alias = client.post("/api/demo/basavanagudi_surge")
+    assert r_alias.status_code == 200
+    bsg = next(s for s in r_alias.json()["overview"]["stops"] if s["stop_id"] == "STP_BSG")
+    assert bsg["waiting_count"] >= 5
+
     # Run 4-scenario Parallel Reality simulation for the chosen stop
     r_sim = client.post("/api/simulate-whatif", json={"target_stop_id": "STP_MRT"})
     assert r_sim.status_code == 200

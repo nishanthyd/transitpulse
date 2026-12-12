@@ -1032,9 +1032,10 @@ class AdminMLEngine:
             self.evaluate_ml_load_balancing(db_path=db_path)
             return {"trigger": "reset", "message": "Restored clean initial Bengaluru BMTC seed state."}
 
-        if trigger in ("crowd_surge", "crowd-surge"):
+        if trigger in ("crowd_surge", "crowd-surge", "basavanagudi_surge"):
+            resolved_stop = stop_id or ("STP_BSG" if trigger == "basavanagudi_surge" else None)
             return self.trigger_crowd_surge(
-                stop_id=stop_id, dest_stop_id=dest_stop_id, db_path=db_path
+                stop_id=resolved_stop, dest_stop_id=dest_stop_id, db_path=db_path
             )
 
         conn = get_connection(db_path)

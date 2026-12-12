@@ -300,14 +300,18 @@ async def simulate_crowd_surge(payload: CrowdSurgeRequest) -> dict:
 @app.post("/api/demo/{trigger}")
 async def run_demo_trigger(
     trigger: str,
+    stop_id: Optional[str] = None,
+    dest_stop_id: Optional[str] = None,
     payload: Optional[CrowdSurgeRequest] = Body(default=None),
 ) -> dict:
+    resolved_stop = (payload.stop_id if payload and payload.stop_id else None) or stop_id
+    resolved_dest = (payload.dest_stop_id if payload and payload.dest_stop_id else None) or dest_stop_id
     async with _db_lock:
         try:
             res = admin_engine.trigger_demo(
                 trigger,
-                stop_id=payload.stop_id if payload else None,
-                dest_stop_id=payload.dest_stop_id if payload else None,
+                stop_id=resolved_stop,
+                dest_stop_id=resolved_dest,
             )
             overview = admin_engine.get_admin_overview()
         except ValueError as exc:
