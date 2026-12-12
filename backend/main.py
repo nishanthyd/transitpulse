@@ -404,6 +404,7 @@ async def run_demo_trigger(
 # ---------------------------------------------------------------------------
 
 @app.websocket("/ws/live")
+@app.websocket("/ws")
 async def websocket_live(ws: WebSocket) -> None:
     await ws.accept()
     connected_clients.add(ws)

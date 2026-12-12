@@ -147,7 +147,7 @@ export default function App() {
       reconnectTimer = setTimeout(() => {
         reconnectTimer = null;
         if (!disposed) connect();
-      }, 2000);
+      }, 3000);
     };
 
     const connect = () => {
@@ -158,7 +158,10 @@ export default function App() {
         scheduleReconnect();
         return;
       }
-      ws.onopen = () => setWsLive(true);
+      ws.onopen = () => {
+        setWsLive(true);
+        setReconnecting(false);
+      };
       ws.onmessage = (evt) => {
         try {
           const payload = JSON.parse(evt.data);
@@ -169,6 +172,7 @@ export default function App() {
       };
       ws.onerror = () => {
         setWsLive(false);
+        setReconnecting(true);
         if (ws && ws.readyState !== WebSocket.CLOSED) {
           ws.close();
         }
@@ -176,6 +180,7 @@ export default function App() {
       };
       ws.onclose = () => {
         setWsLive(false);
+        setReconnecting(true);
         scheduleReconnect();
       };
     };

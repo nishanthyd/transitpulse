@@ -386,7 +386,7 @@ export default function App() {
       reconnectTimer = setTimeout(() => {
         reconnectTimer = null;
         if (!disposed) connectWs();
-      }, 2000);
+      }, 3000);
     };
 
     const connectWs = () => {
@@ -397,7 +397,10 @@ export default function App() {
         scheduleReconnect();
         return;
       }
-      ws.onopen = () => setWsLive(true);
+      ws.onopen = () => {
+        setWsLive(true);
+        setError(null);
+      };
       ws.onmessage = (evt) => {
         try {
           handleSnapshot(JSON.parse(evt.data));

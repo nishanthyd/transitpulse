@@ -1,0 +1,666 @@
+INFO:     Started server process [80922]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+INFO:     127.0.0.1:61959 - "OPTIONS /api/stops HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61961 - "OPTIONS /api/metro/stations HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61959 - "GET /api/metro/stations HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61961 - "GET /api/stops HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61959 - "OPTIONS /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61963 - "WebSocket /ws/live" [accepted]
+INFO:     connection open
+INFO:     127.0.0.1:61959 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61961 - "GET /api/stops HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61965 - "OPTIONS /api/passenger/status/REQ_77863187 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61959 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61967 - "GET /api/metro/stations HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61961 - "GET /api/passenger/status/REQ_77863187 HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:61969 - "OPTIONS /api/passenger/status/REQ_77863187 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61971 - "WebSocket /ws/live" [accepted]
+INFO:     connection open
+INFO:     127.0.0.1:61969 - "GET /api/passenger/status/REQ_77863187 HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:61961 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61961 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61961 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61961 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61961 - "OPTIONS /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61969 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62055 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62055 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62055 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62055 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62055 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62055 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62055 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62055 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62055 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62055 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62055 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62055 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62055 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62055 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62055 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62055 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62055 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62055 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62055 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62055 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62055 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62055 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62055 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62055 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62055 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62055 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62055 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62073 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62073 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62073 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62073 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62073 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62073 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62073 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62073 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62073 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62073 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62073 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62073 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62073 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62073 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62073 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62073 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62073 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62073 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62073 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62073 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62073 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62073 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62073 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62073 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62078 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62089 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62120 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62127 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62127 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62127 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62127 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62127 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62127 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62127 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62127 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62127 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62127 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62127 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62127 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62127 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62127 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62127 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62127 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62127 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62127 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62127 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62127 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62127 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62127 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62127 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62127 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62131 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62131 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62131 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62127 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62131 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62131 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62131 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62131 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62131 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62131 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62131 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62131 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62131 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62131 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62131 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62131 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62131 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62131 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62131 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62131 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62131 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62131 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62131 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62131 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62131 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62131 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62131 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/stops HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62195 - "WebSocket /ws/live" [accepted]
+INFO:     connection open
+INFO:     127.0.0.1:62180 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62198 - "OPTIONS /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62199 - "GET /api/metro/stations HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62202 - "WebSocket /ws/live" [accepted]
+INFO:     connection open
+INFO:     127.0.0.1:62203 - "WebSocket /ws/live" [accepted]
+INFO:     connection open
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62199 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62199 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62199 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62199 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62209 - "WebSocket /ws/live" [accepted]
+INFO:     connection open
+INFO:     127.0.0.1:62211 - "WebSocket /ws/live" [accepted]
+INFO:     connection open
+INFO:     127.0.0.1:62180 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62137 - "GET /api/live-state HTTP/1.1" 500 Internal Server Error
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/Users/nishanthyd/transitpulse/.venv/lib/python3.15/site-packages/uvicorn/protocols/http/httptools_impl.py", line 427, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        self.scope, self.receive, self.send
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/nishanthyd/transitpulse/.venv/lib/python3.15/site-packages/uvicorn/middleware/proxy_headers.py", line 63, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/nishanthyd/transitpulse/.venv/lib/python3.15/site-packages/fastapi/applications.py", line 1222, in __call__
+    await super().__call__(scope, receive, send)
+  File "/Users/nishanthyd/transitpulse/.venv/lib/python3.15/site-packages/starlette/applications.py", line 96, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/nishanthyd/transitpulse/.venv/lib/python3.15/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/Users/nishanthyd/transitpulse/.venv/lib/python3.15/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/Users/nishanthyd/transitpulse/.venv/lib/python3.15/site-packages/fastapi/telemetry/_asgi.py", line 164, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/nishanthyd/transitpulse/.venv/lib/python3.15/site-packages/fastapi/_body_limit.py", line 80, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/nishanthyd/transitpulse/.venv/lib/python3.15/site-packages/starlette/middleware/cors.py", line 91, in __call__
+    await self.simple_response(scope, receive, send, request_headers=headers)
+  File "/Users/nishanthyd/transitpulse/.venv/lib/python3.15/site-packages/starlette/middleware/cors.py", line 149, in simple_response
+    await self.app(scope, receive, send)
+  File "/Users/nishanthyd/transitpulse/.venv/lib/python3.15/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/Users/nishanthyd/transitpulse/.venv/lib/python3.15/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/nishanthyd/transitpulse/.venv/lib/python3.15/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/nishanthyd/transitpulse/.venv/lib/python3.15/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/nishanthyd/transitpulse/.venv/lib/python3.15/site-packages/starlette/routing.py", line 683, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/nishanthyd/transitpulse/.venv/lib/python3.15/site-packages/fastapi/routing.py", line 2965, in app
+    await route.handle(scope, receive, send)
+  File "/Users/nishanthyd/transitpulse/.venv/lib/python3.15/site-packages/fastapi/routing.py", line 1381, in handle
+    await super().handle(scope, receive, send)
+  File "/Users/nishanthyd/transitpulse/.venv/lib/python3.15/site-packages/starlette/routing.py", line 289, in handle
+    await self.app(scope, receive, send)
+  File "/Users/nishanthyd/transitpulse/.venv/lib/python3.15/site-packages/fastapi/routing.py", line 179, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/Users/nishanthyd/transitpulse/.venv/lib/python3.15/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/nishanthyd/transitpulse/.venv/lib/python3.15/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/nishanthyd/transitpulse/.venv/lib/python3.15/site-packages/fastapi/routing.py", line 165, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/Users/nishanthyd/transitpulse/.venv/lib/python3.15/site-packages/fastapi/routing.py", line 769, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Users/nishanthyd/transitpulse/.venv/lib/python3.15/site-packages/fastapi/routing.py", line 388, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/nishanthyd/transitpulse/backend/main.py", line 137, in get_live_state
+    return _build_ws_payload()
+  File "/Users/nishanthyd/transitpulse/backend/main.py", line 55, in _build_ws_payload
+    overview = admin_engine.get_admin_overview()
+  File "/Users/nishanthyd/transitpulse/backend/ml_admin_engine.py", line 1616, in get_admin_overview
+    ensure_bus_columns(conn)
+    ~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/nishanthyd/transitpulse/backend/database.py", line 226, in ensure_bus_columns
+    conn.execute(f"ALTER TABLE buses ADD COLUMN {col} {col_def};")
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+sqlite3.OperationalError: no such table: buses
+INFO:     127.0.0.1:62180 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62180 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62219 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62219 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62219 - "GET /api/live-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62219 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62219 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62219 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62219 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62219 - "GET /api/metro/check?origin=STP_BSG&dest=STP_IND&include_even_if_uncrowded=true HTTP/1.1" 200 OK
