@@ -493,13 +493,13 @@ class AdminMLEngine:
         return confidence_pct, total_cnt, senior_cnt, student_cnt, general_cnt, summary
 
     def refresh_pending_corridor_recommendations(self, db_path: str = DEFAULT_DB_PATH) -> None:
-        """Recalculate dynamic priority/confidence & rider counts for all PENDING corridor cards."""
+        """Recalculate dynamic priority/confidence for PENDING corridor cards, or remove when queue hits 0."""
         conn = get_connection(db_path)
         try:
             ensure_recommendation_columns(conn)
             pending = conn.execute(
                 """
-                SELECT rec_id, corridor_origin_id, corridor_dest_id
+                SELECT rec_id, bus_id, corridor_origin_id, corridor_dest_id
                 FROM recommendations
                 WHERE admin_decision = 'PENDING'
                   AND corridor_origin_id IS NOT NULL
@@ -510,20 +510,27 @@ class AdminMLEngine:
                 conf, total_cnt, sr, st, gen, summary = self._compute_corridor_priority(
                     conn, r["corridor_origin_id"], r["corridor_dest_id"]
                 )
-                conn.execute(
-                    """
-                    UPDATE recommendations
-                    SET confidence_score = ?,
-                        projected_wait_reduction_pct = ?,
-                        waiting_count = ?,
-                        senior_count = ?,
-                        student_count = ?,
-                        general_count = ?,
-                        reason = ?
-                    WHERE rec_id = ?;
-                    """,
-                    (conf, conf, total_cnt, sr, st, gen, summary, r["rec_id"]),
-                )
+                if total_cnt == 0:
+                    conn.execute("DELETE FROM recommendations WHERE rec_id = ?;", (r["rec_id"],))
+                    conn.execute(
+                        "UPDATE buses SET proposed_route_stops = NULL WHERE bus_id = ?;",
+                        (r["bus_id"],),
+                    )
+                else:
+                    conn.execute(
+                        """
+                        UPDATE recommendations
+                        SET confidence_score = ?,
+                            projected_wait_reduction_pct = ?,
+                            waiting_count = ?,
+                            senior_count = ?,
+                            student_count = ?,
+                            general_count = ?,
+                            reason = ?
+                        WHERE rec_id = ?;
+                        """,
+                        (conf, conf, total_cnt, sr, st, gen, summary, r["rec_id"]),
+                    )
             conn.commit()
         finally:
             conn.close()
@@ -1029,7 +1036,6 @@ class AdminMLEngine:
         if trigger == "reset":
             init_db(db_path, reset=True)
             seed_database(db_path)
-            self.evaluate_ml_load_balancing(db_path=db_path)
             return {"trigger": "reset", "message": "Restored clean initial Bengaluru BMTC seed state."}
 
         if trigger in ("crowd_surge", "crowd-surge", "basavanagudi_surge"):
@@ -1090,7 +1096,6 @@ class AdminMLEngine:
             conn.close()
 
         self.reconcile_sensors_and_tickets(db_path=db_path)
-        self.evaluate_ml_load_balancing(db_path=db_path)
         return {"trigger": trigger, "message": msg}
 
     def resolve_alert(self, alert_id: str, db_path: str = DEFAULT_DB_PATH) -> Dict[str, Any]:

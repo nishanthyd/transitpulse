@@ -7,14 +7,14 @@ from database import DEFAULT_DB_PATH, get_connection
 
 
 STOPS_SEED: List[Tuple[str, str, str, float, float, float, float, int, float, str]] = [
-    ("STP_BSG", "Basavanagudi", "South Bengaluru", 12.9406, 77.5738, 220.0, 310.0, 3, 0.35, "ONLINE"),
-    ("STP_JYN", "Jayanagar 4th Block", "South Bengaluru", 12.9295, 77.5838, 300.0, 390.0, 2, 0.25, "ONLINE"),
-    ("STP_BSK", "Banashankari", "South-West Bengaluru", 12.9255, 77.5468, 120.0, 440.0, 2, 0.22, "ONLINE"),
-    ("STP_SLK", "Silk Board", "South-East ORR", 12.9177, 77.6238, 490.0, 460.0, 6, 0.88, "ONLINE"),
-    ("STP_KRM", "Koramangala", "South-East Bengaluru", 12.9352, 77.6245, 480.0, 330.0, 3, 0.45, "ONLINE"),
-    ("STP_MAJ", "Majestic", "Central Bengaluru", 12.9767, 77.5713, 180.0, 120.0, 3, 0.50, "ONLINE"),
-    ("STP_IND", "Indiranagar", "East Bengaluru", 12.9784, 77.6408, 560.0, 140.0, 2, 0.30, "ONLINE"),
-    ("STP_MRT", "Marathahalli", "East ORR", 12.9592, 77.6974, 760.0, 250.0, 5, 0.82, "ONLINE"),
+    ("STP_BSG", "Basavanagudi", "South Bengaluru", 12.9406, 77.5738, 220.0, 310.0, 0, 0.0, "ONLINE"),
+    ("STP_JYN", "Jayanagar 4th Block", "South Bengaluru", 12.9295, 77.5838, 300.0, 390.0, 0, 0.0, "ONLINE"),
+    ("STP_BSK", "Banashankari", "South-West Bengaluru", 12.9255, 77.5468, 120.0, 440.0, 0, 0.0, "ONLINE"),
+    ("STP_SLK", "Silk Board", "South-East ORR", 12.9177, 77.6238, 490.0, 460.0, 0, 0.0, "ONLINE"),
+    ("STP_KRM", "Koramangala", "South-East Bengaluru", 12.9352, 77.6245, 480.0, 330.0, 0, 0.0, "ONLINE"),
+    ("STP_MAJ", "Majestic", "Central Bengaluru", 12.9767, 77.5713, 180.0, 120.0, 0, 0.0, "ONLINE"),
+    ("STP_IND", "Indiranagar", "East Bengaluru", 12.9784, 77.6408, 560.0, 140.0, 0, 0.0, "ONLINE"),
+    ("STP_MRT", "Marathahalli", "East ORR", 12.9592, 77.6974, 760.0, 250.0, 0, 0.0, "ONLINE"),
 ]
 
 ROUTES_SEED: List[Tuple[str, str, str, List[str], int, int, float]] = [
@@ -134,71 +134,7 @@ def seed_database(db_path: str = DEFAULT_DB_PATH) -> None:
             ],
         )
 
-        # 4. Passenger Requests (26 waiting matching sum of stop waiting_counts + 4 already boarded)
-        requests_raw = [
-            # Silk Board (6 waiting)
-            ("REQ_001", "Senior Commuter #1", "SENIOR", "STP_SLK", "STP_MRT", "LIVE_GPS", 720, "WAITING", None),
-            ("REQ_002", "Senior Commuter #2", "SENIOR", "STP_SLK", "STP_IND", "MANUAL_SELECT", 540, "WAITING", None),
-            ("REQ_003", "Student Pass #1", "STUDENT", "STP_SLK", "STP_MRT", "LIVE_GPS", 600, "WAITING", None),
-            ("REQ_004", "Student Pass #2", "STUDENT", "STP_SLK", "STP_KRM", "MANUAL_SELECT", 420, "WAITING", None),
-            ("REQ_005", "Tech Commuter #1", "GENERAL", "STP_SLK", "STP_MRT", "LIVE_GPS", 480, "WAITING", None),
-            ("REQ_006", "Tech Commuter #2", "GENERAL", "STP_SLK", "STP_MRT", "MANUAL_SELECT", 360, "WAITING", None),
-            # Marathahalli (5 waiting)
-            ("REQ_007", "Senior Commuter #3", "SENIOR", "STP_MRT", "STP_SLK", "MANUAL_SELECT", 660, "WAITING", None),
-            ("REQ_008", "Student Pass #3", "STUDENT", "STP_MRT", "STP_IND", "LIVE_GPS", 450, "WAITING", None),
-            ("REQ_009", "Tech Commuter #3", "GENERAL", "STP_MRT", "STP_KRM", "LIVE_GPS", 390, "WAITING", None),
-            ("REQ_010", "Tech Commuter #4", "GENERAL", "STP_MRT", "STP_BSG", "MANUAL_SELECT", 300, "WAITING", None),
-            ("REQ_011", "Tech Commuter #5", "GENERAL", "STP_MRT", "STP_MAJ", "MANUAL_SELECT", 240, "WAITING", None),
-            # Basavanagudi (3 waiting)
-            ("REQ_012", "Senior Commuter #4", "SENIOR", "STP_BSG", "STP_IND", "MANUAL_SELECT", 510, "WAITING", None),
-            ("REQ_013", "Student Pass #4", "STUDENT", "STP_BSG", "STP_SLK", "LIVE_GPS", 330, "WAITING", None),
-            ("REQ_014", "Commuter #6", "GENERAL", "STP_BSG", "STP_MRT", "MANUAL_SELECT", 270, "WAITING", None),
-            # Koramangala (3 waiting)
-            ("REQ_015", "Student Pass #5", "STUDENT", "STP_KRM", "STP_MRT", "LIVE_GPS", 360, "WAITING", None),
-            ("REQ_016", "Commuter #7", "GENERAL", "STP_KRM", "STP_IND", "MANUAL_SELECT", 240, "WAITING", None),
-            ("REQ_017", "Commuter #8", "GENERAL", "STP_KRM", "STP_SLK", "MANUAL_SELECT", 180, "WAITING", None),
-            # Majestic (3 waiting)
-            ("REQ_018", "Senior Commuter #5", "SENIOR", "STP_MAJ", "STP_MRT", "MANUAL_SELECT", 480, "WAITING", None),
-            ("REQ_019", "Student Pass #6", "STUDENT", "STP_MAJ", "STP_BSG", "MANUAL_SELECT", 300, "WAITING", None),
-            ("REQ_020", "Commuter #9", "GENERAL", "STP_MAJ", "STP_IND", "LIVE_GPS", 210, "WAITING", None),
-            # Jayanagar 4th Block (2 waiting)
-            ("REQ_021", "Senior Commuter #6", "SENIOR", "STP_JYN", "STP_IND", "MANUAL_SELECT", 300, "WAITING", None),
-            ("REQ_022", "Student Pass #7", "STUDENT", "STP_JYN", "STP_KRM", "MANUAL_SELECT", 180, "WAITING", None),
-            # Banashankari (2 waiting)
-            ("REQ_023", "Senior Commuter #7", "SENIOR", "STP_BSK", "STP_SLK", "MANUAL_SELECT", 420, "WAITING", None),
-            ("REQ_024", "Commuter #10", "GENERAL", "STP_BSK", "STP_JYN", "MANUAL_SELECT", 150, "WAITING", None),
-            # Indiranagar (2 waiting)
-            ("REQ_025", "Student Pass #8", "STUDENT", "STP_IND", "STP_MRT", "LIVE_GPS", 270, "WAITING", None),
-            ("REQ_026", "Commuter #11", "GENERAL", "STP_IND", "STP_SLK", "MANUAL_SELECT", 180, "WAITING", None),
-            # Boarded riders
-            ("REQ_027", "Senior Commuter #8", "SENIOR", "STP_BSK", "STP_KRM", "MANUAL_SELECT", 120, "BOARDED", "BUS_101"),
-            ("REQ_028", "Student Pass #9", "STUDENT", "STP_SLK", "STP_MRT", "LIVE_GPS", 240, "BOARDED", "BUS_106"),
-        ]
-        conn.executemany(
-            """
-            INSERT INTO passenger_requests (
-                request_id, passenger_label, priority_type, priority_weight,
-                origin_stop_id, dest_stop_id, request_mode, wait_seconds,
-                priority_score, status, assigned_bus_id
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            [
-                (
-                    req_id,
-                    lbl,
-                    ptype,
-                    _priority_weight(ptype),
-                    orig,
-                    dst,
-                    rmode,
-                    wait_s,
-                    round(_priority_weight(ptype) * (wait_s / 60.0), 2),
-                    st,
-                    b_id,
-                )
-                for (req_id, lbl, ptype, orig, dst, rmode, wait_s, st, b_id) in requests_raw
-            ],
-        )
+        # 4. Passenger Requests: start completely clean (0 seeded requests)
 
         # 5. Tickets: generate active TICKET + PASS_TAP records matching each bus's ticket_occupancy
         route_stops_lookup: Dict[str, List[str]] = {
@@ -281,45 +217,7 @@ def seed_database(db_path: str = DEFAULT_DB_PATH) -> None:
             alerts_rows,
         )
 
-        # 8. Recommendations (reallocate under-loaded BUS_102 from RT_201R to overloaded RT_500D)
-        recs_rows = [
-            (
-                "REC_001",
-                "BUS_102",
-                "RT_201R",
-                "RT_500D",
-                "LOAD_REDISTRIBUTION",
-                "RT_201R runs 5 buses at 33% avg load while RT_500D has 56/60 occupancy and 6 waiting riders at Silk Board.",
-                json.dumps(["STP_KRM", "STP_SLK", "STP_IND", "STP_MRT"]),
-                31.4,
-                4.8,
-                "PENDING",
-                None,
-            ),
-            (
-                "REC_002",
-                "BUS_105",
-                "RT_201R",
-                "RT_V500C",
-                "SHORT_TURN",
-                "Short-turn spare bus BUS_105 between Silk Board and Marathahalli to clear peak ORR queue.",
-                json.dumps(["STP_SLK", "STP_MRT"]),
-                24.2,
-                5.5,
-                "PENDING",
-                None,
-            ),
-        ]
-        conn.executemany(
-            """
-            INSERT INTO recommendations (
-                rec_id, bus_id, from_route_id, to_route_id, action_type, reason,
-                proposed_stops_json, projected_wait_reduction_pct,
-                donor_route_impact_pct, admin_decision, decided_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            recs_rows,
-        )
+        # 8. Recommendations: start completely clean (0 seeded recommendations)
 
         # 9. What-If Simulations (Admin Parallel Reality Scenarios for Silk Board)
         whatif_rows = [

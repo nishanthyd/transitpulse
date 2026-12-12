@@ -62,6 +62,7 @@ def test_identical_headcount_prioritizes_senior_stop():
 
 def test_locate_fallback_and_passenger_api_lifecycle():
     client = TestClient(app)
+    assert client.post("/api/demo/reset").status_code == 200
 
     # Health & stops
     assert client.get("/api/health").status_code == 200
@@ -120,6 +121,15 @@ def test_locate_fallback_and_passenger_api_lifecycle():
     r_cancel = client.post(f"/api/passenger/cancel/{req_id2}")
     assert r_cancel.status_code == 200
     assert r_cancel.json()["status"] == "CANCELLED"
+
+    # Cancelling the only waiting rider on STP_KRM -> STP_MRT removes its PENDING recommendation
+    live = client.get("/api/live-state").json()
+    assert not any(
+        r["admin_decision"] == "PENDING"
+        and r.get("corridor_origin_id") == "STP_KRM"
+        and r.get("corridor_dest_id") == "STP_MRT"
+        for r in live["recommendations"]
+    )
 
     # WebSocket /ws/live initial snapshot
     with client.websocket_connect("/ws/live") as ws:

@@ -15,7 +15,7 @@ from main import app  # noqa: E402
 def test_admin_overview_whatif_and_recommendation_decision():
     client = TestClient(app)
 
-    # Reset cleanly first
+    # Reset cleanly first -> 0 waiting requests and 0 pending recommendations
     r_reset = client.post("/api/demo/reset")
     assert r_reset.status_code == 200
 
@@ -28,6 +28,8 @@ def test_admin_overview_whatif_and_recommendation_decision():
     assert len(ov["buses"]) == 12
     assert len(ov["edges"]) >= 6
     assert ov["kpis"]["active_fleet"] == 12
+    assert ov["kpis"]["total_waiting"] == 0
+    assert [r for r in ov["recommendations"] if r["admin_decision"] == "PENDING"] == []
 
     # Trigger dynamic Crowd Surge on a chosen stop (e.g. Marathahalli -> Indiranagar)
     r_surge = client.post(

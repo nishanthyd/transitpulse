@@ -69,7 +69,7 @@ async def broadcast_live() -> None:
 
 
 async def queue_ticker_loop() -> None:
-    """Every 1s: advance waiting timers, move buses smoothly, reconcile & broadcast."""
+    """Every 1s: advance waiting timers, move buses smoothly & broadcast (never auto-spawn requests/recommendations)."""
     tick_count = 0
     while True:
         await asyncio.sleep(1.0)
@@ -79,8 +79,6 @@ async def queue_ticker_loop() -> None:
             admin_engine.advance_buses_step(step_progress=0.05)
             if tick_count % 5 == 0:
                 admin_engine.reconcile_sensors_and_tickets()
-                admin_engine.refresh_pending_corridor_recommendations()
-                admin_engine.evaluate_ml_load_balancing()
             snapshot = _build_ws_payload() if connected_clients else None
         if snapshot and connected_clients:
             stale: list[WebSocket] = []
@@ -97,7 +95,6 @@ async def queue_ticker_loop() -> None:
 async def lifespan(_app: FastAPI):
     ps.ensure_db_initialized()
     admin_engine.reconcile_sensors_and_tickets()
-    admin_engine.evaluate_ml_load_balancing()
     task = asyncio.create_task(queue_ticker_loop())
     try:
         yield
