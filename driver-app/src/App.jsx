@@ -1,11 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, BellRing, Bus, Check, Flag, Users } from "lucide-react";
-
-const API_BASE = (
-  import.meta.env.VITE_API_URL || "https://transitpulse-6ccx.onrender.com"
-).replace(/\/+$/, "");
-const WS_BASE = API_BASE.replace(/^http/, "ws");
-const WS_URL = `${WS_BASE}/ws/live`;
+import { API_BASE, WS_URL } from "./api.js";
 
 const MAP_W = 880;
 const MAP_H = 500;
