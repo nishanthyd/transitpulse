@@ -1,0 +1,1072 @@
+from __future__ import annotations
+
+import json
+import uuid
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional, Tuple
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import RandomForestRegressor
+
+from database import DEFAULT_DB_PATH, get_connection, init_db
+from seed_data import seed_database
+
+
+class AdminMLEngine:
+    """
+    Offline scikit-learn demand predictor + continuous bus movement +
+    ML load redistribution + sensor-vs-ticket reconciliation +
+    4-scenario Parallel Reality simulator, wired directly to transit_core.db.
+    """
+
+    def __init__(self, seed: int = 42) -> None:
+        self.rng = np.random.default_rng(seed)
+        self.model = RandomForestRegressor(n_estimators=36, max_depth=7, random_state=seed, n_jobs=1)
+        self._area_index: Dict[str, int] = {}
+        self._train_offline_demand_model(seed=seed)
+
+    def _train_offline_demand_model(self, seed: int) -> None:
+        rng = np.random.default_rng(seed)
+        rows: List[Dict[str, float]] = []
+        stop_ids = [
+            "STP_BSG",
+            "STP_JYN",
+            "STP_BSK",
+            "STP_SLK",
+            "STP_KRM",
+            "STP_MAJ",
+            "STP_IND",
+            "STP_MRT",
+        ]
+        base_demands = {
+            "STP_BSG": 24.0,
+            "STP_JYN": 18.0,
+            "STP_BSK": 20.0,
+            "STP_SLK": 48.0,
+            "STP_KRM": 30.0,
+            "STP_MAJ": 36.0,
+            "STP_IND": 28.0,
+            "STP_MRT": 46.0,
+        }
+        self._area_index = {sid: idx for idx, sid in enumerate(stop_ids)}
+
+        for day in range(21):
+            is_weekend = 1.0 if (day % 7) in (5, 6) else 0.0
+            for hour in range(6, 23):
+                m_peak = np.exp(-0.5 * ((hour - 9.0) / 1.4) ** 2)
+                e_peak = np.exp(-0.5 * ((hour - 18.5) / 1.6) ** 2)
+                t_factor = 0.45 + 0.85 * max(m_peak, e_peak)
+                if is_weekend:
+                    t_factor *= 0.78
+                for sid in stop_ids:
+                    surge_event = 1.0 if (sid == "STP_BSG" and rng.random() < 0.14) else 0.0
+                    surge_mult = 2.15 if surge_event else 1.0
+                    demand = base_demands[sid] * t_factor * surge_mult + rng.normal(0, 2.5)
+                    rows.append(
+                        {
+                            "stop_idx": float(self._area_index[sid]),
+                            "hour": float(hour),
+                            "is_weekend": is_weekend,
+                            "surge_event": surge_event,
+                            "demand": max(5.0, float(demand)),
+                        }
+                    )
+        df = pd.DataFrame(rows)
+        self.model.fit(df[["stop_idx", "hour", "is_weekend", "surge_event"]], df["demand"])
+
+    def predict_stop_demand(self, stop_id: str, surge_rate: float, hour: int = 9) -> float:
+        idx = float(self._area_index.get(stop_id, 0))
+        surge_event = 1.0 if surge_rate >= 0.75 else 0.0
+        row = pd.DataFrame(
+            [{"stop_idx": idx, "hour": float(hour), "is_weekend": 0.0, "surge_event": surge_event}]
+        )
+        pred = float(self.model.predict(row)[0])
+        if surge_rate >= 0.75:
+            pred = max(pred, 58.0 + surge_rate * 22.0)
+        return round(pred, 1)
+
+    def advance_buses_step(self, step_progress: float = 0.06, db_path: str = DEFAULT_DB_PATH) -> None:
+        """Advance each bus along expected_route_stops and update past_route_stops cleanly."""
+        conn = get_connection(db_path)
+        try:
+            routes_map = {
+                r["route_id"]: json.loads(r["ordered_stop_ids"])
+                for r in conn.execute("SELECT route_id, ordered_stop_ids FROM routes;").fetchall()
+            }
+            buses = conn.execute("SELECT * FROM buses;").fetchall()
+
+            for b in buses:
+                expected: List[str] = json.loads(b["expected_route_stops"])
+                past: List[str] = json.loads(b["past_route_stops"])
+                if not expected:
+                    full_stops = routes_map.get(b["assigned_route_id"], [])
+                    if not full_stops:
+                        continue
+                    if b["direction"] == "REVERSE":
+                        full_stops = list(reversed(full_stops))
+                    curr_id = b["current_stop_id"] or full_stops[0]
+                    if curr_id in full_stops:
+                        idx = full_stops.index(curr_id)
+                        expected = full_stops[idx + 1 :] + full_stops[: idx + 1]
+                    else:
+                        expected = full_stops
+
+                prog = float(b["segment_progress"] or 0.0) + step_progress
+                curr_id = b["current_stop_id"]
+                next_id = b["next_stop_id"] or expected[0]
+                status = "IN_TRANSIT"
+
+                if prog >= 1.0:
+                    prog = 0.0
+                    arrived_stop = next_id
+                    if arrived_stop not in past:
+                        past.append(arrived_stop)
+                    if len(past) > 5:
+                        past = past[-5:]
+
+                    if arrived_stop in expected:
+                        pos = expected.index(arrived_stop)
+                        remaining = expected[pos + 1 :]
+                    else:
+                        remaining = expected[1:]
+
+                    if not remaining:
+                        full = list(routes_map.get(b["assigned_route_id"], [arrived_stop]))
+                        new_dir = "REVERSE" if b["direction"] == "FORWARD" else "FORWARD"
+                        ordered = list(reversed(full)) if new_dir == "REVERSE" else full
+                        remaining = [s for s in ordered if s != arrived_stop] or ordered
+                        past = [arrived_stop]
+                    else:
+                        new_dir = b["direction"]
+
+                    curr_id = arrived_stop
+                    next_id = remaining[0]
+                    expected = remaining
+                    status = "AT_STOP"
+                else:
+                    new_dir = b["direction"]
+                    if b["status"] in ("REROUTED", "SHORT_TURN"):
+                        status = b["status"]
+
+                conn.execute(
+                    """
+                    UPDATE buses
+                    SET current_stop_id = ?,
+                        next_stop_id = ?,
+                        segment_progress = ?,
+                        direction = ?,
+                        past_route_stops = ?,
+                        expected_route_stops = ?,
+                        status = ?,
+                        last_heartbeat = CURRENT_TIMESTAMP
+                    WHERE bus_id = ?;
+                    """,
+                    (
+                        curr_id,
+                        next_id,
+                        round(prog, 3),
+                        new_dir,
+                        json.dumps(past),
+                        json.dumps(expected),
+                        status,
+                        b["bus_id"],
+                    ),
+                )
+            conn.commit()
+        finally:
+            conn.close()
+
+    def reconcile_sensors_and_tickets(self, db_path: str = DEFAULT_DB_PATH) -> None:
+        """
+        Reconcile buses.sensor_occupancy vs buses.ticket_occupancy (active TICKET + PASS_TAP rows)
+        and detect OVER_TRAVEL when an active ticket's bus is already past dest_stop_id.
+        """
+        conn = get_connection(db_path)
+        try:
+            buses = conn.execute("SELECT * FROM buses;").fetchall()
+            for b in buses:
+                b_id = b["bus_id"]
+                active_cnt_row = conn.execute(
+                    "SELECT COUNT(*) AS cnt FROM tickets WHERE bus_id = ? AND is_active = 1;",
+                    (b_id,),
+                ).fetchone()
+                # Keep ticket_occupancy grounded in active tickets if tickets exist, else preserve simulated value
+                sensor_occ = int(b["sensor_occupancy"])
+                ticket_occ = int(b["ticket_occupancy"])
+                if active_cnt_row and int(active_cnt_row["cnt"]) > 0 and ticket_occ == 0:
+                    ticket_occ = int(active_cnt_row["cnt"])
+
+                discrepancy = sensor_occ - ticket_occ
+                if discrepancy >= 3:
+                    existing = conn.execute(
+                        """
+                        SELECT alert_id FROM reconciliation_alerts
+                        WHERE bus_id = ? AND alert_type IN ('TICKET_MISMATCH', 'CONDUCTOR_DELAY') AND resolved = 0;
+                        """,
+                        (b_id,),
+                    ).fetchone()
+                    if not existing:
+                        alert_id = f"ALT_{uuid.uuid4().hex[:6].upper()}"
+                        alert_type = "CONDUCTOR_DELAY" if discrepancy <= 5 else "TICKET_MISMATCH"
+                        conn.execute(
+                            """
+                            INSERT INTO reconciliation_alerts (
+                                alert_id, bus_id, alert_type, sensor_count, ticket_count,
+                                discrepancy, message, resolved
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, 0);
+                            """,
+                            (
+                                alert_id,
+                                b_id,
+                                alert_type,
+                                sensor_occ,
+                                ticket_occ,
+                                discrepancy,
+                                f"{b['reg_no']} door sensors count {sensor_occ} riders vs {ticket_occ} ETM tickets/passes (+{discrepancy} unissued/delayed).",
+                            ),
+                        )
+
+                # Over-travel check: active ticket whose dest_stop_id is already in past_route_stops (not current_stop)
+                past_stops = json.loads(b["past_route_stops"])
+                if len(past_stops) > 1:
+                    passed_before_curr = [s for s in past_stops[:-1] if s != b["current_stop_id"]]
+                    if passed_before_curr:
+                        placeholders = ",".join("?" for _ in passed_before_curr)
+                        over_rows = conn.execute(
+                            f"""
+                            SELECT ticket_id FROM tickets
+                            WHERE bus_id = ? AND is_active = 1 AND is_over_travel = 0
+                              AND dest_stop_id IN ({placeholders});
+                            """,
+                            (b_id, *passed_before_curr),
+                        ).fetchall()
+                        if over_rows:
+                            conn.execute(
+                                f"""
+                                UPDATE tickets SET is_over_travel = 1
+                                WHERE bus_id = ? AND is_active = 1 AND dest_stop_id IN ({placeholders});
+                                """,
+                                (b_id, *passed_before_curr),
+                            )
+                            existing_ot = conn.execute(
+                                """
+                                SELECT alert_id FROM reconciliation_alerts
+                                WHERE bus_id = ? AND alert_type = 'OVER_TRAVEL' AND resolved = 0;
+                                """,
+                                (b_id,),
+                            ).fetchone()
+                            if not existing_ot:
+                                conn.execute(
+                                    """
+                                    INSERT INTO reconciliation_alerts (
+                                        alert_id, bus_id, alert_type, sensor_count, ticket_count,
+                                        discrepancy, message, resolved
+                                    ) VALUES (?, ?, 'OVER_TRAVEL', ?, ?, ?, ?, 0);
+                                    """,
+                                    (
+                                        f"ALT_{uuid.uuid4().hex[:6].upper()}",
+                                        b_id,
+                                        sensor_occ,
+                                        ticket_occ,
+                                        len(over_rows),
+                                        f"{len(over_rows)} rider(s) on {b['reg_no']} remained onboard past ticketed destination stop.",
+                                    ),
+                                )
+            conn.commit()
+        finally:
+            conn.close()
+
+    def evaluate_ml_load_balancing(self, db_path: str = DEFAULT_DB_PATH) -> None:
+        """
+        Update ML predicted demand per route and create PENDING load-redistribution
+        recommendations when a route has excess low-load buses (e.g. 5 buses @ ~33% load)
+        while another stop/corridor has high priority urgency + surge.
+        """
+        conn = get_connection(db_path)
+        try:
+            stops = conn.execute("SELECT * FROM stops;").fetchall()
+            stop_urgency_rows = conn.execute(
+                """
+                SELECT origin_stop_id,
+                       COALESCE(SUM(priority_weight * (wait_seconds / 60.0)), 0.0) AS urgency
+                FROM passenger_requests
+                WHERE status = 'WAITING'
+                GROUP BY origin_stop_id;
+                """
+            ).fetchall()
+            urg_map = {r["origin_stop_id"]: float(r["urgency"]) for r in stop_urgency_rows}
+
+            stop_demand: Dict[str, float] = {}
+            for s in stops:
+                sid = s["stop_id"]
+                ml_pred = self.predict_stop_demand(sid, float(s["surge_rate"]))
+                stop_demand[sid] = ml_pred + urg_map.get(sid, 0.0) + float(s["surge_rate"]) * 25.0
+
+            routes = conn.execute("SELECT * FROM routes;").fetchall()
+            route_stats: List[Dict[str, Any]] = []
+            for r in routes:
+                r_id = r["route_id"]
+                sids = json.loads(r["ordered_stop_ids"])
+                r_demand = round(sum(stop_demand.get(sid, 20.0) for sid in sids) / max(1, len(sids)), 1)
+                conn.execute(
+                    "UPDATE routes SET ml_predicted_demand = ? WHERE route_id = ?;",
+                    (r_demand, r_id),
+                )
+                r_buses = conn.execute(
+                    "SELECT * FROM buses WHERE assigned_route_id = ? ORDER BY sensor_occupancy ASC;",
+                    (r_id,),
+                ).fetchall()
+                avg_occ_pct = (
+                    sum((int(b["sensor_occupancy"]) / max(1, int(b["capacity"]))) * 100.0 for b in r_buses)
+                    / max(1, len(r_buses))
+                    if r_buses
+                    else 0.0
+                )
+                route_urgency = sum(urg_map.get(sid, 0.0) + float(next((s["surge_rate"] for s in stops if s["stop_id"] == sid), 0.0)) * 30.0 for sid in sids)
+                route_stats.append(
+                    {
+                        "route_id": r_id,
+                        "route_code": r["route_code"],
+                        "stop_ids": sids,
+                        "buses": r_buses,
+                        "avg_occ_pct": avg_occ_pct,
+                        "demand": r_demand,
+                        "urgency": route_urgency,
+                    }
+                )
+
+            donors = [rs for rs in route_stats if len(rs["buses"]) >= 4 and rs["avg_occ_pct"] <= 48.0]
+            targets = sorted(route_stats, key=lambda rs: rs["urgency"] + rs["demand"], reverse=True)
+
+            if donors and targets:
+                donor = donors[0]
+                # Avoid re-proposing a route pair that the operator already declined unless a fresh surge exists
+                declined_pairs = {
+                    (r["from_route_id"], r["to_route_id"])
+                    for r in conn.execute(
+                        "SELECT from_route_id, to_route_id FROM recommendations WHERE admin_decision = 'DECLINED';"
+                    ).fetchall()
+                }
+                surge_active = any(float(s["surge_rate"]) >= 0.85 for s in stops)
+                target = next(
+                    (
+                        t
+                        for t in targets
+                        if t["route_id"] != donor["route_id"]
+                        and (surge_active or (donor["route_id"], t["route_id"]) not in declined_pairs)
+                    ),
+                    None,
+                )
+                if target:
+                    pending_existing = conn.execute(
+                        """
+                        SELECT rec_id FROM recommendations
+                        WHERE from_route_id = ? AND to_route_id = ? AND admin_decision = 'PENDING';
+                        """,
+                        (donor["route_id"], target["route_id"]),
+                    ).fetchone()
+                    # Also don't auto-regenerate if an ACCEPTED move on this pair already moved a bus unless >= 5 buses remain or surge is active
+                    accepted_recent = conn.execute(
+                        """
+                        SELECT rec_id FROM recommendations
+                        WHERE from_route_id = ? AND to_route_id = ? AND admin_decision = 'ACCEPTED';
+                        """,
+                        (donor["route_id"], target["route_id"]),
+                    ).fetchone()
+                    if not pending_existing and (not accepted_recent or len(donor["buses"]) >= 5 or surge_active):
+                        # Pick lowest-load bus from donor route not already pending
+                        used_buses = {
+                            r["bus_id"]
+                            for r in conn.execute(
+                                "SELECT bus_id FROM recommendations WHERE admin_decision = 'PENDING';"
+                            ).fetchall()
+                        }
+                        cand_bus = next((b for b in donor["buses"] if b["bus_id"] not in used_buses), donor["buses"][0])
+                        # Build proposed stops hitting highest-urgency stops first
+                        hottest_stops = sorted(
+                            target["stop_ids"],
+                            key=lambda sid: stop_demand.get(sid, 0.0),
+                            reverse=True,
+                        )
+                        proposed_stops = [cand_bus["current_stop_id"]] + [
+                            s for s in hottest_stops if s != cand_bus["current_stop_id"]
+                        ]
+                        proposed_stops = proposed_stops[:4]
+                        rec_id = f"REC_{uuid.uuid4().hex[:6].upper()}"
+                        donor_impact = round(min(13.5, (1.0 / max(2, len(donor["buses"]))) * donor["avg_occ_pct"] * 0.65), 1)
+                        wait_red = round(min(48.0, 22.0 + target["urgency"] * 0.25), 1)
+                        reason = (
+                            f"{donor['route_code']} has {len(donor['buses'])} buses at {donor['avg_occ_pct']:.0f}% avg load "
+                            f"while {target['route_code']} faces ML demand {target['demand']:.0f} and high priority wait urgency."
+                        )
+                        conn.execute(
+                            """
+                            INSERT INTO recommendations (
+                                rec_id, bus_id, from_route_id, to_route_id, action_type, reason,
+                                proposed_stops_json, projected_wait_reduction_pct,
+                                donor_route_impact_pct, admin_decision
+                            ) VALUES (?, ?, ?, ?, 'LOAD_REDISTRIBUTION', ?, ?, ?, ?, 'PENDING');
+                            """,
+                            (
+                                rec_id,
+                                cand_bus["bus_id"],
+                                donor["route_id"],
+                                target["route_id"],
+                                reason,
+                                json.dumps(proposed_stops),
+                                wait_red,
+                                donor_impact,
+                            ),
+                        )
+                        conn.execute(
+                            "UPDATE buses SET proposed_route_stops = ? WHERE bus_id = ?;",
+                            (json.dumps(proposed_stops), cand_bus["bus_id"]),
+                        )
+
+            # Sync proposed_route_stops for all pending recommendations so graph highlights them
+            pending_recs = conn.execute(
+                "SELECT bus_id, proposed_stops_json FROM recommendations WHERE admin_decision = 'PENDING';"
+            ).fetchall()
+            pending_map = {r["bus_id"]: r["proposed_stops_json"] for r in pending_recs}
+            for b in conn.execute("SELECT bus_id FROM buses;").fetchall():
+                prop = pending_map.get(b["bus_id"])
+                conn.execute(
+                    "UPDATE buses SET proposed_route_stops = ? WHERE bus_id = ?;",
+                    (prop, b["bus_id"]),
+                )
+
+            conn.commit()
+        finally:
+            conn.close()
+
+    def create_immediate_passenger_recommendation(
+        self,
+        origin_stop_id: str,
+        dest_stop_id: str,
+        priority_type: str,
+        db_path: str = DEFAULT_DB_PATH,
+    ) -> Dict[str, Any]:
+        """
+        Unconditionally create a PENDING recommendation the moment a passenger requests a bus,
+        with no crowd-threshold gate, so Admin Dashboard & /ws/live react instantaneously.
+        """
+        conn = get_connection(db_path)
+        try:
+            origin_row = conn.execute(
+                "SELECT stop_id, name FROM stops WHERE stop_id = ?;", (origin_stop_id,)
+            ).fetchone()
+            dest_row = conn.execute(
+                "SELECT stop_id, name FROM stops WHERE stop_id = ?;", (dest_stop_id,)
+            ).fetchone()
+            origin_name = origin_row["name"] if origin_row else origin_stop_id
+            dest_name = dest_row["name"] if dest_row else dest_stop_id
+
+            # Pick lowest-loaded bus not already in a PENDING recommendation (or fallback to lowest-load bus)
+            pending_bus_ids = {
+                r["bus_id"]
+                for r in conn.execute(
+                    "SELECT bus_id FROM recommendations WHERE admin_decision = 'PENDING';"
+                ).fetchall()
+            }
+            all_buses = conn.execute(
+                "SELECT * FROM buses ORDER BY sensor_occupancy ASC, bus_id ASC;"
+            ).fetchall()
+            donor_bus = next(
+                (b for b in all_buses if b["bus_id"] not in pending_bus_ids),
+                all_buses[0],
+            )
+
+            from_route_id = donor_bus["assigned_route_id"]
+            routes = conn.execute("SELECT * FROM routes;").fetchall()
+            target_route = next(
+                (
+                    r
+                    for r in routes
+                    if r["route_id"] != from_route_id
+                    and origin_stop_id in json.loads(r["ordered_stop_ids"])
+                ),
+                None,
+            )
+            if not target_route:
+                target_route = next(
+                    (r for r in routes if origin_stop_id in json.loads(r["ordered_stop_ids"])),
+                    routes[0],
+                )
+            to_route_id = target_route["route_id"]
+
+            # Build deduplicated valid stop sequence: current_stop -> origin -> dest
+            raw_seq = [donor_bus["current_stop_id"], origin_stop_id, dest_stop_id]
+            proposed_stops: List[str] = []
+            for sid in raw_seq:
+                if sid and (not proposed_stops or proposed_stops[-1] != sid):
+                    proposed_stops.append(sid)
+            if len(proposed_stops) < 2:
+                proposed_stops = [origin_stop_id, dest_stop_id]
+
+            priority_label = {
+                "SENIOR": "Senior / high-priority",
+                "STUDENT": "Student pass",
+                "GENERAL": "Commuter",
+            }.get(priority_type, "Commuter")
+
+            rec_id = f"REC_{uuid.uuid4().hex[:8].upper()}"
+            reason = (
+                f"{priority_label} rider waiting at {origin_name} → {dest_name}. "
+                f"Redirect spare bus {donor_bus['reg_no']} directly to pick up."
+            )
+            donor_occ = (int(donor_bus["sensor_occupancy"]) / max(1, int(donor_bus["capacity"]))) * 100.0
+            donor_impact = round(max(2.5, min(12.0, donor_occ * 0.14)), 1)
+            wait_red = 34.0 if priority_type == "SENIOR" else (28.0 if priority_type == "STUDENT" else 22.0)
+
+            conn.execute(
+                """
+                INSERT INTO recommendations (
+                    rec_id, bus_id, from_route_id, to_route_id, action_type, reason,
+                    proposed_stops_json, projected_wait_reduction_pct,
+                    donor_route_impact_pct, admin_decision
+                ) VALUES (?, ?, ?, ?, 'EVENT_SURGE_DISPATCH', ?, ?, ?, ?, 'PENDING');
+                """,
+                (
+                    rec_id,
+                    donor_bus["bus_id"],
+                    from_route_id,
+                    to_route_id,
+                    reason,
+                    json.dumps(proposed_stops),
+                    wait_red,
+                    donor_impact,
+                ),
+            )
+            conn.execute(
+                "UPDATE buses SET proposed_route_stops = ? WHERE bus_id = ?;",
+                (json.dumps(proposed_stops), donor_bus["bus_id"]),
+            )
+            conn.commit()
+            return dict(
+                conn.execute("SELECT * FROM recommendations WHERE rec_id = ?;", (rec_id,)).fetchone()
+            )
+        finally:
+            conn.close()
+
+    def decide_recommendation(
+        self, rec_id: str, decision: str, db_path: str = DEFAULT_DB_PATH
+    ) -> Dict[str, Any]:
+        norm = (decision or "").strip().upper()
+        if norm in ("ACCEPTED", "ACCEPT", "APPROVE", "APPROVED"):
+            canonical = "ACCEPTED"
+        elif norm in ("DECLINED", "DECLINE", "REJECT", "REJECTED", "SKIP"):
+            canonical = "DECLINED"
+        else:
+            raise ValueError(
+                "decision must be ACCEPTED/APPROVE or DECLINED/DECLINE"
+            )
+
+        conn = get_connection(db_path)
+        try:
+            rec = conn.execute(
+                "SELECT * FROM recommendations WHERE rec_id = ?;",
+                (rec_id,),
+            ).fetchone()
+            if not rec:
+                raise KeyError(f"Recommendation {rec_id} not found.")
+
+            conn.execute(
+                """
+                UPDATE recommendations
+                SET admin_decision = ?, decided_at = CURRENT_TIMESTAMP
+                WHERE rec_id = ?;
+                """,
+                (canonical, rec_id),
+            )
+
+            if canonical == "ACCEPTED":
+                proposed_stops = json.loads(rec["proposed_stops_json"])
+                new_status = "SHORT_TURN" if rec["action_type"] == "SHORT_TURN" else "REROUTED"
+                curr_stop = proposed_stops[0]
+                next_stop = proposed_stops[1] if len(proposed_stops) > 1 else proposed_stops[0]
+                conn.execute(
+                    """
+                    UPDATE buses
+                    SET assigned_route_id = ?,
+                        expected_route_stops = ?,
+                        proposed_route_stops = NULL,
+                        current_stop_id = ?,
+                        next_stop_id = ?,
+                        segment_progress = 0.0,
+                        status = ?,
+                        last_heartbeat = CURRENT_TIMESTAMP
+                    WHERE bus_id = ?;
+                    """,
+                    (
+                        rec["to_route_id"],
+                        json.dumps(proposed_stops),
+                        curr_stop,
+                        next_stop,
+                        new_status,
+                        rec["bus_id"],
+                    ),
+                )
+                # Update active_bus_count on donor & target routes (never delete a route)
+                conn.execute(
+                    """
+                    UPDATE routes
+                    SET active_bus_count = (
+                        SELECT COUNT(*) FROM buses WHERE assigned_route_id = routes.route_id
+                    )
+                    WHERE route_id IN (?, ?);
+                    """,
+                    (rec["from_route_id"], rec["to_route_id"]),
+                )
+            else:
+                conn.execute(
+                    "UPDATE buses SET proposed_route_stops = NULL WHERE bus_id = ?;",
+                    (rec["bus_id"],),
+                )
+
+            conn.commit()
+            updated = dict(
+                conn.execute("SELECT * FROM recommendations WHERE rec_id = ?;", (rec_id,)).fetchone()
+            )
+            return updated
+        finally:
+            conn.close()
+
+    def run_whatif_simulation(
+        self, target_stop_id: str, db_path: str = DEFAULT_DB_PATH
+    ) -> List[Dict[str, Any]]:
+        """
+        Run 4 parallel 30-minute simulations for target_stop_id and persist in whatif_simulations.
+        Marks is_ai_recommended = 1 on the scenario minimizing priority-weighted wait time
+        with secondary_overcrowding_risk < 15.0%.
+        """
+        conn = get_connection(db_path)
+        try:
+            stop = conn.execute("SELECT * FROM stops WHERE stop_id = ?;", (target_stop_id,)).fetchone()
+            if not stop:
+                raise ValueError(f"Unknown stop_id: {target_stop_id}")
+
+            wait_rows = conn.execute(
+                """
+                SELECT priority_type, priority_weight, wait_seconds
+                FROM passenger_requests
+                WHERE origin_stop_id = ? AND status = 'WAITING';
+                """,
+                (target_stop_id,),
+            ).fetchall()
+
+            waiting_cnt = len(wait_rows)
+            avg_curr_wait = (
+                sum(int(r["wait_seconds"]) / 60.0 for r in wait_rows) / max(1, waiting_cnt)
+                if waiting_cnt
+                else 6.5
+            )
+            senior_waits = [int(r["wait_seconds"]) / 60.0 for r in wait_rows if r["priority_type"] == "SENIOR"]
+            max_senior_wait = max(senior_waits) if senior_waits else avg_curr_wait * 1.4
+            surge_factor = 1.0 + float(stop["surge_rate"]) * 0.9
+
+            # Inspect donor availability (e.g., lowest-load route)
+            routes = conn.execute("SELECT * FROM routes;").fetchall()
+            donor_occ_list = []
+            for r in routes:
+                r_buses = conn.execute(
+                    "SELECT sensor_occupancy, capacity FROM buses WHERE assigned_route_id = ?;",
+                    (r["route_id"],),
+                ).fetchall()
+                if r_buses:
+                    occ = sum(int(b["sensor_occupancy"]) / max(1, int(b["capacity"])) for b in r_buses) / len(r_buses)
+                    donor_occ_list.append((r["route_id"], len(r_buses), occ))
+            donor_occ_list.sort(key=lambda x: (-x[1], x[2]))
+            best_donor = donor_occ_list[0] if donor_occ_list else ("RT_201R", 5, 0.33)
+            donor_risk_redirect = round(min(28.0, max(3.8, best_donor[2] * (best_donor[1] / max(1, best_donor[1] - 1)) * 14.0)), 1)
+
+            scenarios = [
+                {
+                    "scenario_name": "REDIRECT_SPARE_BUS",
+                    "predicted_avg_wait_min": round(max(3.5, avg_curr_wait * 0.56 * surge_factor * 0.85), 1),
+                    "predicted_max_priority_wait_min": round(max(4.5, max_senior_wait * 0.52 * surge_factor * 0.85), 1),
+                    "secondary_overcrowding_risk": donor_risk_redirect,
+                },
+                {
+                    "scenario_name": "SHORT_ROUTE_SERVICE",
+                    "predicted_avg_wait_min": round(max(3.8, avg_curr_wait * 0.62 * surge_factor * 0.88), 1),
+                    "predicted_max_priority_wait_min": round(max(5.0, max_senior_wait * 0.58 * surge_factor * 0.88), 1),
+                    "secondary_overcrowding_risk": round(donor_risk_redirect + 1.8, 1),
+                },
+                {
+                    "scenario_name": "DISPATCH_EXTRA_BUS",
+                    "predicted_avg_wait_min": round(max(3.2, avg_curr_wait * 0.50 * surge_factor * 0.85), 1),
+                    "predicted_max_priority_wait_min": round(max(4.0, max_senior_wait * 0.48 * surge_factor * 0.85), 1),
+                    "secondary_overcrowding_risk": 16.4,  # Exceeds 15% depot reserve / fleet strain threshold
+                },
+                {
+                    "scenario_name": "NORMAL_SCHEDULE",
+                    "predicted_avg_wait_min": round(max(8.5, avg_curr_wait * 1.45 * surge_factor), 1),
+                    "predicted_max_priority_wait_min": round(max(12.0, max_senior_wait * 1.65 * surge_factor), 1),
+                    "secondary_overcrowding_risk": 0.0,
+                },
+            ]
+
+            eligible = [s for s in scenarios if s["secondary_overcrowding_risk"] < 15.0 and s["scenario_name"] != "NORMAL_SCHEDULE"]
+            winner = min(eligible, key=lambda s: s["predicted_avg_wait_min"] + s["predicted_max_priority_wait_min"]) if eligible else scenarios[0]
+
+            conn.execute("DELETE FROM whatif_simulations WHERE trigger_stop_id = ?;", (target_stop_id,))
+            results: List[Dict[str, Any]] = []
+            for s in scenarios:
+                sim_id = f"SIM_{uuid.uuid4().hex[:6].upper()}"
+                is_best = 1 if s["scenario_name"] == winner["scenario_name"] else 0
+                conn.execute(
+                    """
+                    INSERT INTO whatif_simulations (
+                        sim_id, trigger_stop_id, scenario_name, predicted_avg_wait_min,
+                        predicted_max_priority_wait_min, secondary_overcrowding_risk, is_ai_recommended
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?);
+                    """,
+                    (
+                        sim_id,
+                        target_stop_id,
+                        s["scenario_name"],
+                        s["predicted_avg_wait_min"],
+                        s["predicted_max_priority_wait_min"],
+                        s["secondary_overcrowding_risk"],
+                        is_best,
+                    ),
+                )
+                results.append(
+                    {
+                        "sim_id": sim_id,
+                        "trigger_stop_id": target_stop_id,
+                        "scenario_name": s["scenario_name"],
+                        "predicted_avg_wait_min": s["predicted_avg_wait_min"],
+                        "predicted_max_priority_wait_min": s["predicted_max_priority_wait_min"],
+                        "secondary_overcrowding_risk": s["secondary_overcrowding_risk"],
+                        "is_ai_recommended": is_best,
+                    }
+                )
+            conn.commit()
+            return results
+        finally:
+            conn.close()
+
+    def apply_winning_whatif(self, sim_id: str, db_path: str = DEFAULT_DB_PATH) -> Dict[str, Any]:
+        conn = get_connection(db_path)
+        try:
+            sim_row = conn.execute("SELECT * FROM whatif_simulations WHERE sim_id = ?;", (sim_id,)).fetchone()
+            if not sim_row:
+                raise KeyError(f"Simulation {sim_id} not found.")
+            target_stop = sim_row["trigger_stop_id"] or "STP_BSG"
+            pending = conn.execute(
+                "SELECT rec_id FROM recommendations WHERE admin_decision = 'PENDING' ORDER BY projected_wait_reduction_pct DESC LIMIT 1;"
+            ).fetchone()
+        finally:
+            conn.close()
+
+        if pending:
+            decided = self.decide_recommendation(pending["rec_id"], "ACCEPTED", db_path=db_path)
+            return {"message": f"Applied scenario {sim_row['scenario_name']} via {pending['rec_id']}.", "recommendation": decided}
+
+        # Otherwise deploy lowest-load bus on RT_201R to target stop immediately
+        conn = get_connection(db_path)
+        try:
+            bus = conn.execute(
+                "SELECT * FROM buses ORDER BY sensor_occupancy ASC LIMIT 1;"
+            ).fetchone()
+            target_route = conn.execute(
+                "SELECT route_id, ordered_stop_ids FROM routes WHERE ordered_stop_ids LIKE ? LIMIT 1;",
+                (f"%{target_stop}%",),
+            ).fetchone()
+            if bus and target_route:
+                stops_list = json.loads(target_route["ordered_stop_ids"])
+                rec_id = f"REC_{uuid.uuid4().hex[:6].upper()}"
+                conn.execute(
+                    """
+                    INSERT INTO recommendations (
+                        rec_id, bus_id, from_route_id, to_route_id, action_type, reason,
+                        proposed_stops_json, projected_wait_reduction_pct, donor_route_impact_pct, admin_decision
+                    ) VALUES (?, ?, ?, ?, 'EVENT_SURGE_DISPATCH', ?, ?, 32.0, 5.2, 'PENDING');
+                    """,
+                    (
+                        rec_id,
+                        bus["bus_id"],
+                        bus["assigned_route_id"],
+                        target_route["route_id"],
+                        f"Applied Parallel Reality winning scenario ({sim_row['scenario_name']}) for {target_stop}.",
+                        json.dumps(stops_list),
+                    ),
+                )
+                conn.commit()
+            else:
+                rec_id = None
+        finally:
+            conn.close()
+
+        if rec_id:
+            decided = self.decide_recommendation(rec_id, "ACCEPTED", db_path=db_path)
+            return {"message": f"Applied scenario {sim_row['scenario_name']} for {target_stop}.", "recommendation": decided}
+        return {"message": f"Scenario {sim_row['scenario_name']} acknowledged.", "recommendation": None}
+
+    def trigger_demo(self, trigger: str, db_path: str = DEFAULT_DB_PATH) -> Dict[str, Any]:
+        if trigger == "reset":
+            init_db(db_path, reset=True)
+            seed_database(db_path)
+            self.evaluate_ml_load_balancing(db_path=db_path)
+            return {"trigger": "reset", "message": "Restored clean initial Bengaluru BMTC seed state."}
+
+        conn = get_connection(db_path)
+        try:
+            if trigger == "basavanagudi_surge":
+                conn.execute(
+                    "UPDATE stops SET surge_rate = 0.96, comm_status = 'ONLINE' WHERE stop_id = 'STP_BSG';"
+                )
+                surge_riders = [
+                    (f"REQ_{uuid.uuid4().hex[:6].upper()}", "Fair Senior #1", "SENIOR", 2.5, "STP_BSG", "STP_IND", 660),
+                    (f"REQ_{uuid.uuid4().hex[:6].upper()}", "Fair Senior #2", "SENIOR", 2.5, "STP_BSG", "STP_MAJ", 540),
+                    (f"REQ_{uuid.uuid4().hex[:6].upper()}", "Fair Student #1", "STUDENT", 1.5, "STP_BSG", "STP_SLK", 420),
+                    (f"REQ_{uuid.uuid4().hex[:6].upper()}", "Fair Visitor #1", "GENERAL", 1.0, "STP_BSG", "STP_MRT", 360),
+                    (f"REQ_{uuid.uuid4().hex[:6].upper()}", "Fair Visitor #2", "GENERAL", 1.0, "STP_BSG", "STP_IND", 300),
+                ]
+                for rid, lbl, ptype, pw, orig, dst, ws in surge_riders:
+                    conn.execute(
+                        """
+                        INSERT INTO passenger_requests (
+                            request_id, passenger_label, priority_type, priority_weight,
+                            origin_stop_id, dest_stop_id, request_mode, wait_seconds, priority_score, status
+                        ) VALUES (?, ?, ?, ?, ?, ?, 'MANUAL_SELECT', ?, ?, 'WAITING');
+                        """,
+                        (rid, lbl, ptype, pw, orig, dst, ws, round(pw * (ws / 60.0), 2)),
+                    )
+                conn.execute(
+                    """
+                    UPDATE stops SET waiting_count = (
+                        SELECT COUNT(*) FROM passenger_requests WHERE origin_stop_id = 'STP_BSG' AND status = 'WAITING'
+                    ) WHERE stop_id = 'STP_BSG';
+                    """
+                )
+                conn.commit()
+                msg = "Basavanagudi Fair Surge triggered: 5 priority riders queued & ML load-balancing recommendation generated."
+
+            elif trigger == "network_drop":
+                conn.execute("UPDATE stops SET comm_status = 'FAILED' WHERE stop_id = 'STP_KRM';")
+                conn.commit()
+                msg = "Network link drop simulated at Koramangala (STP_KRM) — dashed failure links active."
+
+            elif trigger == "ticket_mismatch":
+                conn.execute(
+                    """
+                    UPDATE buses SET sensor_occupancy = 46, ticket_occupancy = 37
+                    WHERE reg_no = 'KA-01-F-102' OR bus_id = 'BUS_102';
+                    """
+                )
+                conn.execute(
+                    """
+                    INSERT INTO sensor_events (location_type, entity_id, entries_count, exits_count, net_count)
+                    VALUES ('BUS_DOOR', 'BUS_102', 9, 0, 46);
+                    """
+                )
+                conn.commit()
+                msg = "Ticket Mismatch simulated on KA-01-F-102 (Sensor 46 vs. ETM 37)."
+
+            elif trigger == "over_travel":
+                bus = conn.execute("SELECT bus_id, past_route_stops, current_stop_id FROM buses WHERE bus_id = 'BUS_107';").fetchone()
+                if bus:
+                    past = json.loads(bus["past_route_stops"])
+                    dest = past[0] if past else "STP_SLK"
+                    conn.execute(
+                        """
+                        INSERT INTO tickets (
+                            ticket_id, bus_id, fare_type, origin_stop_id, dest_stop_id, is_active, is_over_travel
+                        ) VALUES (?, 'BUS_107', 'TICKET', 'STP_SLK', ?, 1, 1);
+                        """,
+                        (f"TKT_{uuid.uuid4().hex[:6].upper()}", dest),
+                    )
+                    conn.execute(
+                        """
+                        INSERT INTO reconciliation_alerts (
+                            alert_id, bus_id, alert_type, sensor_count, ticket_count, discrepancy, message, resolved
+                        ) VALUES (?, 'BUS_107', 'OVER_TRAVEL', 56, 55, 1, 'Rider on KA-01-F-107 stayed onboard past destination stop.', 0);
+                        """,
+                        (f"ALT_{uuid.uuid4().hex[:6].upper()}",),
+                    )
+                    conn.commit()
+                msg = "Over-Travel violation logged on KA-01-F-107."
+            else:
+                raise ValueError(f"Unknown demo trigger: {trigger}")
+        finally:
+            conn.close()
+
+        self.reconcile_sensors_and_tickets(db_path=db_path)
+        self.evaluate_ml_load_balancing(db_path=db_path)
+        return {"trigger": trigger, "message": msg}
+
+    def resolve_alert(self, alert_id: str, db_path: str = DEFAULT_DB_PATH) -> Dict[str, Any]:
+        conn = get_connection(db_path)
+        try:
+            row = conn.execute("SELECT * FROM reconciliation_alerts WHERE alert_id = ?;", (alert_id,)).fetchone()
+            if not row:
+                raise KeyError(f"Alert {alert_id} not found.")
+            conn.execute("UPDATE reconciliation_alerts SET resolved = 1 WHERE alert_id = ?;", (alert_id,))
+            conn.commit()
+            return {"alert_id": alert_id, "resolved": 1}
+        finally:
+            conn.close()
+
+    def get_admin_overview(self, db_path: str = DEFAULT_DB_PATH) -> Dict[str, Any]:
+        conn = get_connection(db_path)
+        try:
+            stops_rows = conn.execute(
+                """
+                SELECT s.*,
+                       COALESCE(SUM(pr.priority_score), 0.0) AS urgency_score,
+                       COALESCE(SUM(CASE WHEN pr.priority_type = 'SENIOR' THEN 1 ELSE 0 END), 0) AS senior_waiting,
+                       COALESCE(SUM(CASE WHEN pr.priority_type = 'STUDENT' THEN 1 ELSE 0 END), 0) AS student_waiting,
+                       COALESCE(AVG(pr.wait_seconds), 0.0) AS avg_wait_sec
+                FROM stops s
+                LEFT JOIN passenger_requests pr
+                    ON pr.origin_stop_id = s.stop_id AND pr.status = 'WAITING'
+                GROUP BY s.stop_id
+                ORDER BY urgency_score DESC, s.waiting_count DESC;
+                """
+            ).fetchall()
+
+            stops = []
+            for r in stops_rows:
+                d = dict(r)
+                d["urgency_score"] = round(float(d["urgency_score"]), 2)
+                d["avg_wait_min"] = round(float(d["avg_wait_sec"]) / 60.0, 2)
+                d["ml_predicted_demand"] = self.predict_stop_demand(d["stop_id"], float(d["surge_rate"]))
+                stops.append(d)
+
+            routes = []
+            for r in conn.execute("SELECT * FROM routes;").fetchall():
+                d = dict(r)
+                d["ordered_stop_ids"] = json.loads(d["ordered_stop_ids"])
+                routes.append(d)
+
+            # Build route edges with flow demand weight
+            stop_map = {s["stop_id"]: s for s in stops}
+            edge_map: Dict[Tuple[str, str], Dict[str, Any]] = {}
+            for rt in routes:
+                sids = rt["ordered_stop_ids"]
+                for i in range(len(sids) - 1):
+                    a, b = sids[i], sids[i + 1]
+                    key = tuple(sorted((a, b)))
+                    if key not in edge_map:
+                        sa, sb = stop_map[a], stop_map[b]
+                        flow = round((sa["ml_predicted_demand"] + sb["ml_predicted_demand"]) / 2.0, 1)
+                        edge_map[key] = {
+                            "from_stop_id": a,
+                            "to_stop_id": b,
+                            "flow_weight": flow,
+                            "routes": [rt["route_code"]],
+                            "comm_failed": sa["comm_status"] == "FAILED" or sb["comm_status"] == "FAILED",
+                        }
+                    else:
+                        if rt["route_code"] not in edge_map[key]["routes"]:
+                            edge_map[key]["routes"].append(rt["route_code"])
+
+            buses = []
+            for b in conn.execute("SELECT * FROM buses ORDER BY bus_id ASC;").fetchall():
+                d = dict(b)
+                d["past_route_stops"] = json.loads(d["past_route_stops"])
+                d["expected_route_stops"] = json.loads(d["expected_route_stops"])
+                d["proposed_route_stops"] = (
+                    json.loads(d["proposed_route_stops"]) if d["proposed_route_stops"] else None
+                )
+                d["free_seats"] = max(0, int(d["capacity"]) - int(d["sensor_occupancy"]))
+                d["discrepancy"] = int(d["sensor_occupancy"]) - int(d["ticket_occupancy"])
+                buses.append(d)
+
+            recs = []
+            for r in conn.execute(
+                """
+                SELECT rec.*, b.reg_no, r1.route_code AS from_route_code, r2.route_code AS to_route_code
+                FROM recommendations rec
+                JOIN buses b ON b.bus_id = rec.bus_id
+                JOIN routes r1 ON r1.route_id = rec.from_route_id
+                JOIN routes r2 ON r2.route_id = rec.to_route_id
+                ORDER BY CASE WHEN rec.admin_decision = 'PENDING' THEN 0 ELSE 1 END, rec.rowid DESC;
+                """
+            ).fetchall():
+                d = dict(r)
+                d["proposed_stops"] = json.loads(d["proposed_stops_json"])
+                recs.append(d)
+
+            alerts = [
+                dict(a)
+                for a in conn.execute(
+                    """
+                    SELECT ra.*, b.reg_no, b.assigned_route_id
+                    FROM reconciliation_alerts ra
+                    JOIN buses b ON b.bus_id = ra.bus_id
+                    ORDER BY ra.resolved ASC, ra.created_at DESC;
+                    """
+                ).fetchall()
+            ]
+
+            whatifs = [
+                dict(w)
+                for w in conn.execute("SELECT * FROM whatif_simulations ORDER BY is_ai_recommended DESC, predicted_avg_wait_min ASC;").fetchall()
+            ]
+
+            # KPIs
+            waiting_rows = conn.execute(
+                "SELECT priority_type, wait_seconds FROM passenger_requests WHERE status = 'WAITING';"
+            ).fetchall()
+            total_waiting = len(waiting_rows)
+            priority_waiting = sum(1 for w in waiting_rows if w["priority_type"] in ("SENIOR", "STUDENT"))
+            avg_wait_min = (
+                round(sum(int(w["wait_seconds"]) / 60.0 for w in waiting_rows) / total_waiting, 1)
+                if total_waiting
+                else 0.0
+            )
+            open_alerts = sum(1 for a in alerts if int(a["resolved"]) == 0)
+
+            # Area demand & route load analytics
+            area_totals: Dict[str, Dict[str, Any]] = {}
+            for s in stops:
+                ar = s["area"]
+                if ar not in area_totals:
+                    area_totals[ar] = {"area": ar, "waiting": 0, "ml_demand": 0.0}
+                area_totals[ar]["waiting"] += int(s["waiting_count"])
+                area_totals[ar]["ml_demand"] = round(area_totals[ar]["ml_demand"] + s["ml_predicted_demand"], 1)
+
+            route_load_chart = []
+            for rt in routes:
+                rb = [b for b in buses if b["assigned_route_id"] == rt["route_id"]]
+                curr_occ = round(
+                    sum((b["sensor_occupancy"] / max(1, b["capacity"])) * 100.0 for b in rb) / max(1, len(rb)),
+                    1,
+                ) if rb else 0.0
+                # Projected after ML redistribution: balances low-load & high-load towards ~55-68%
+                projected_occ = round(curr_occ * 0.82 + 12.0, 1) if curr_occ > 70 else round(min(68.0, curr_occ + 14.0), 1)
+                route_load_chart.append(
+                    {
+                        "route": rt["route_code"],
+                        "current_load_pct": curr_occ,
+                        "projected_load_pct": projected_occ,
+                        "active_buses": len(rb),
+                    }
+                )
+
+            return {
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "kpis": {
+                    "total_waiting": total_waiting,
+                    "priority_waiting": priority_waiting,
+                    "active_fleet": len(buses),
+                    "open_alerts": open_alerts,
+                    "avg_wait_min": avg_wait_min,
+                },
+                "stops": stops,
+                "routes": routes,
+                "edges": list(edge_map.values()),
+                "buses": buses,
+                "recommendations": recs,
+                "reconciliation_alerts": alerts,
+                "whatif_simulations": whatifs,
+                "analytics": {
+                    "area_demand": list(area_totals.values()),
+                    "route_load_comparison": route_load_chart,
+                },
+            }
+        finally:
+            conn.close()

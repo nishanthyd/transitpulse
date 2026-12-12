@@ -1,0 +1,504 @@
+from __future__ import annotations
+
+import json
+import math
+import os
+import uuid
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Literal, Optional
+
+from database import DEFAULT_DB_PATH, get_connection, init_db
+from seed_data import seed_database
+
+
+PRIORITY_WEIGHTS: Dict[str, float] = {
+    "SENIOR": 2.5,
+    "STUDENT": 1.5,
+    "GENERAL": 1.0,
+}
+
+FALLBACK_STOP_ID = "STP_BSG"
+
+
+def ensure_db_initialized(db_path: str = DEFAULT_DB_PATH) -> None:
+    """Create and seed transit_core.db only if the database file or stops table is missing."""
+    if not os.path.exists(db_path):
+        init_db(db_path, reset=True)
+        seed_database(db_path)
+        return
+    conn = get_connection(db_path)
+    try:
+        row = conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='stops';"
+        ).fetchone()
+        if not row:
+            conn.close()
+            init_db(db_path, reset=True)
+            seed_database(db_path)
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
+def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    r = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2.0 * r * math.asin(math.sqrt(a))
+
+
+def tick_waiting_queues(db_path: str = DEFAULT_DB_PATH) -> None:
+    """
+    1-second background ticker:
+    - Increments wait_seconds += 1 for all WAITING passenger_requests.
+    - Recomputes priority_score = priority_weight * (wait_seconds / 60.0).
+    - Syncs stops.waiting_count with active WAITING riders per stop.
+    """
+    conn = get_connection(db_path)
+    try:
+        conn.execute(
+            """
+            UPDATE passenger_requests
+            SET wait_seconds = wait_seconds + 1,
+                priority_score = ROUND(priority_weight * ((wait_seconds + 1) / 60.0), 4)
+            WHERE status = 'WAITING';
+            """
+        )
+        conn.execute(
+            """
+            UPDATE stops
+            SET waiting_count = (
+                SELECT COUNT(*)
+                FROM passenger_requests pr
+                WHERE pr.origin_stop_id = stops.stop_id AND pr.status = 'WAITING'
+            );
+            """
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def list_stops_with_urgency(db_path: str = DEFAULT_DB_PATH) -> List[Dict[str, Any]]:
+    """
+    Return all stops with live waiting_count and Stop Priority Urgency
+    (sum of priority_score of waiting riders at that stop).
+    If two stops have identical headcount, the stop with senior citizens
+    or longer waits ranks higher.
+    """
+    conn = get_connection(db_path)
+    try:
+        rows = conn.execute(
+            """
+            SELECT
+                s.stop_id,
+                s.name,
+                s.area,
+                s.lat,
+                s.lon,
+                s.graph_x,
+                s.graph_y,
+                s.waiting_count,
+                s.surge_rate,
+                s.comm_status,
+                COALESCE(SUM(pr.priority_score), 0.0) AS stop_urgency_score,
+                COALESCE(SUM(pr.priority_weight), 0.0) AS weight_sum,
+                COALESCE(SUM(CASE WHEN pr.priority_type = 'SENIOR' THEN 1 ELSE 0 END), 0) AS senior_waiting,
+                COALESCE(SUM(CASE WHEN pr.priority_type = 'STUDENT' THEN 1 ELSE 0 END), 0) AS student_waiting
+            FROM stops s
+            LEFT JOIN passenger_requests pr
+                ON pr.origin_stop_id = s.stop_id AND pr.status = 'WAITING'
+            GROUP BY s.stop_id
+            ORDER BY stop_urgency_score DESC, weight_sum DESC, s.waiting_count DESC, s.name ASC;
+            """
+        ).fetchall()
+
+        result: List[Dict[str, Any]] = []
+        for idx, r in enumerate(rows, start=1):
+            d = dict(r)
+            d["stop_urgency_score"] = round(float(d["stop_urgency_score"]), 2)
+            d["urgency_rank"] = idx
+            result.append(d)
+        return result
+    finally:
+        conn.close()
+
+
+def locate_nearest_stop(
+    lat: Optional[float],
+    lon: Optional[float],
+    db_path: str = DEFAULT_DB_PATH,
+) -> Dict[str, Any]:
+    stops = list_stops_with_urgency(db_path)
+    fallback_stop = next((s for s in stops if s["stop_id"] == FALLBACK_STOP_ID), stops[0])
+
+    if lat is None or lon is None or math.isnan(lat) or math.isnan(lon):
+        return {"stop": fallback_stop, "distance_km": 0.0, "fallback_used": True}
+
+    best_stop = fallback_stop
+    best_dist = float("inf")
+    for s in stops:
+        d = haversine_km(lat, lon, float(s["lat"]), float(s["lon"]))
+        if d < best_dist:
+            best_dist = d
+            best_stop = s
+
+    # If coordinates are far outside Bengaluru (> 60 km), gracefully fall back to Basavanagudi
+    if best_dist > 60.0:
+        return {"stop": fallback_stop, "distance_km": round(best_dist, 2), "fallback_used": True}
+
+    return {"stop": best_stop, "distance_km": round(best_dist, 2), "fallback_used": False}
+
+
+def find_best_incoming_bus(
+    origin_stop_id: str,
+    dest_stop_id: Optional[str] = None,
+    db_path: str = DEFAULT_DB_PATH,
+) -> Dict[str, Any]:
+    conn = get_connection(db_path)
+    try:
+        stops_map = {
+            r["stop_id"]: dict(r)
+            for r in conn.execute("SELECT * FROM stops;").fetchall()
+        }
+        routes_map = {
+            r["route_id"]: {**dict(r), "stops_list": json.loads(r["ordered_stop_ids"])}
+            for r in conn.execute("SELECT * FROM routes;").fetchall()
+        }
+        buses = [dict(r) for r in conn.execute("SELECT * FROM buses;").fetchall()]
+
+        origin = stops_map[origin_stop_id]
+        candidates: List[Dict[str, Any]] = []
+
+        for b in buses:
+            route = routes_map.get(b["assigned_route_id"])
+            if not route:
+                continue
+            r_stops: List[str] = route["stops_list"]
+            serves_origin = origin_stop_id in r_stops
+            serves_dest = bool(dest_stop_id and dest_stop_id in r_stops)
+            avail_seats = max(0, int(b["capacity"]) - int(b["sensor_occupancy"]))
+
+            # Calculate distance from bus's current position to origin stop
+            curr_s = stops_map.get(b["current_stop_id"]) or origin
+            dist_km = haversine_km(
+                float(curr_s["lat"]),
+                float(curr_s["lon"]),
+                float(origin["lat"]),
+                float(origin["lon"]),
+            )
+            progress_offset = float(b["segment_progress"] or 0.0) * 1.2
+            effective_dist_km = max(0.3, dist_km - progress_offset * 0.4)
+            eta_min = max(1, int(round((effective_dist_km / 22.0) * 60.0)))
+
+            # Priority score for selecting best incoming bus:
+            # 1) serves both origin & dest, 2) serves origin, 3) has available seats, 4) closest ETA
+            match_tier = 0 if (serves_origin and serves_dest) else (1 if serves_origin else 2)
+            full_penalty = 0 if avail_seats > 0 else 1
+            candidates.append(
+                {
+                    "sort_key": (match_tier, full_penalty, eta_min, -avail_seats),
+                    "bus_id": b["bus_id"],
+                    "reg_no": b["reg_no"],
+                    "route_id": route["route_id"],
+                    "route_code": route["route_code"],
+                    "route_name": route["route_name"],
+                    "eta_minutes": eta_min,
+                    "available_seats": avail_seats,
+                    "capacity": int(b["capacity"]),
+                    "sensor_occupancy": int(b["sensor_occupancy"]),
+                    "status": b["status"],
+                }
+            )
+
+        candidates.sort(key=lambda c: c["sort_key"])
+        best = dict(candidates[0])
+        best.pop("sort_key", None)
+        return best
+    finally:
+        conn.close()
+
+
+def create_passenger_request(
+    passenger_label: str,
+    priority_type: Literal["SENIOR", "STUDENT", "GENERAL"],
+    origin_stop_id: str,
+    dest_stop_id: str,
+    request_mode: Literal["LIVE_GPS", "MANUAL_SELECT"] = "MANUAL_SELECT",
+    db_path: str = DEFAULT_DB_PATH,
+) -> Dict[str, Any]:
+    if origin_stop_id == dest_stop_id:
+        raise ValueError("Origin and destination bus stands must be different.")
+    if priority_type not in PRIORITY_WEIGHTS:
+        raise ValueError(f"Unsupported priority_type: {priority_type}")
+
+    weight = PRIORITY_WEIGHTS[priority_type]
+    req_id = f"REQ_{uuid.uuid4().hex[:8].upper()}"
+    label = passenger_label.strip() if passenger_label and passenger_label.strip() else f"Commuter #{req_id[-4:]}"
+
+    conn = get_connection(db_path)
+    try:
+        orig_row = conn.execute("SELECT stop_id FROM stops WHERE stop_id = ?", (origin_stop_id,)).fetchone()
+        dest_row = conn.execute("SELECT stop_id FROM stops WHERE stop_id = ?", (dest_stop_id,)).fetchone()
+        if not orig_row or not dest_row:
+            raise ValueError("Invalid origin_stop_id or dest_stop_id.")
+
+        conn.execute(
+            """
+            INSERT INTO passenger_requests (
+                request_id, passenger_label, priority_type, priority_weight,
+                origin_stop_id, dest_stop_id, request_mode,
+                wait_seconds, priority_score, status, assigned_bus_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0.0, 'WAITING', NULL)
+            """,
+            (req_id, label, priority_type, weight, origin_stop_id, dest_stop_id, request_mode),
+        )
+        conn.execute(
+            "UPDATE stops SET waiting_count = waiting_count + 1 WHERE stop_id = ?",
+            (origin_stop_id,),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    return get_passenger_status(req_id, db_path=db_path)
+
+
+def get_passenger_status(request_id: str, db_path: str = DEFAULT_DB_PATH) -> Dict[str, Any]:
+    conn = get_connection(db_path)
+    try:
+        req = conn.execute(
+            """
+            SELECT pr.*,
+                   os.name AS origin_name, os.area AS origin_area,
+                   ds.name AS dest_name, ds.area AS dest_area
+            FROM passenger_requests pr
+            JOIN stops os ON os.stop_id = pr.origin_stop_id
+            JOIN stops ds ON ds.stop_id = pr.dest_stop_id
+            WHERE pr.request_id = ?;
+            """,
+            (request_id,),
+        ).fetchone()
+        if not req:
+            raise KeyError(f"Passenger request {request_id} not found.")
+
+        req_dict = dict(req)
+        origin_id = req_dict["origin_stop_id"]
+
+        # Queue position at origin stop sorted by priority_score DESC, weight DESC, requested_at ASC
+        queue_rows = conn.execute(
+            """
+            SELECT request_id
+            FROM passenger_requests
+            WHERE origin_stop_id = ? AND status = 'WAITING'
+            ORDER BY priority_score DESC, priority_weight DESC, requested_at ASC, request_id ASC;
+            """,
+            (origin_id,),
+        ).fetchall()
+        queue_ids = [r["request_id"] for r in queue_rows]
+        queue_pos = queue_ids.index(request_id) + 1 if request_id in queue_ids else 0
+        queue_total = len(queue_ids)
+    finally:
+        conn.close()
+
+    stops = list_stops_with_urgency(db_path)
+    stop_info = next((s for s in stops if s["stop_id"] == origin_id), stops[0])
+    incoming_bus = find_best_incoming_bus(origin_id, req_dict["dest_stop_id"], db_path=db_path)
+
+    rank = int(stop_info["urgency_rank"])
+    if rank <= 2:
+        urgency_level = "High"
+    elif rank <= 5:
+        urgency_level = "Medium"
+    else:
+        urgency_level = "Low"
+
+    dispatch_note = (
+        f"{stop_info['name']} Priority Urgency: {urgency_level} (Rank #{rank}/{len(stops)}) — "
+        f"Bus {incoming_bus['reg_no']} ({incoming_bus['route_code']}) prioritized here"
+    )
+
+    return {
+        "request_id": req_dict["request_id"],
+        "passenger_label": req_dict["passenger_label"],
+        "priority_type": req_dict["priority_type"],
+        "priority_weight": float(req_dict["priority_weight"]),
+        "origin_stop_id": origin_id,
+        "origin_name": req_dict["origin_name"],
+        "dest_stop_id": req_dict["dest_stop_id"],
+        "dest_name": req_dict["dest_name"],
+        "request_mode": req_dict["request_mode"],
+        "wait_seconds": int(req_dict["wait_seconds"]),
+        "priority_score": round(float(req_dict["priority_score"]), 2),
+        "status": req_dict["status"],
+        "assigned_bus_id": req_dict["assigned_bus_id"],
+        "queue_position": queue_pos,
+        "queue_total": queue_total,
+        "stop_urgency_score": stop_info["stop_urgency_score"],
+        "stop_urgency_rank": rank,
+        "total_stops": len(stops),
+        "urgency_level": urgency_level,
+        "dispatch_note": dispatch_note,
+        "incoming_bus": incoming_bus,
+    }
+
+
+def board_passenger(request_id: str, db_path: str = DEFAULT_DB_PATH) -> Dict[str, Any]:
+    conn = get_connection(db_path)
+    try:
+        req = conn.execute(
+            "SELECT * FROM passenger_requests WHERE request_id = ?",
+            (request_id,),
+        ).fetchone()
+        if not req:
+            raise KeyError(f"Passenger request {request_id} not found.")
+        req_dict = dict(req)
+        if req_dict["status"] != "WAITING":
+            return {
+                "message": f"Request {request_id} is already {req_dict['status']}.",
+                "status": req_dict["status"],
+                "ticket_id": None,
+                "bus_id": req_dict["assigned_bus_id"],
+            }
+    finally:
+        conn.close()
+
+    incoming = find_best_incoming_bus(
+        req_dict["origin_stop_id"], req_dict["dest_stop_id"], db_path=db_path
+    )
+    bus_id = incoming["bus_id"]
+    fare_type = "PASS_TAP" if req_dict["priority_type"] in ("SENIOR", "STUDENT") else "TICKET"
+    ticket_id = f"TKT_{uuid.uuid4().hex[:8].upper()}"
+
+    conn = get_connection(db_path)
+    try:
+        conn.execute(
+            """
+            UPDATE passenger_requests
+            SET status = 'BOARDED', assigned_bus_id = ?
+            WHERE request_id = ?;
+            """,
+            (bus_id, request_id),
+        )
+        conn.execute(
+            """
+            UPDATE stops
+            SET waiting_count = MAX(0, waiting_count - 1)
+            WHERE stop_id = ?;
+            """,
+            (req_dict["origin_stop_id"],),
+        )
+        conn.execute(
+            """
+            INSERT INTO tickets (
+                ticket_id, bus_id, fare_type, origin_stop_id, dest_stop_id, is_active, is_over_travel
+            ) VALUES (?, ?, ?, ?, ?, 1, 0);
+            """,
+            (ticket_id, bus_id, fare_type, req_dict["origin_stop_id"], req_dict["dest_stop_id"]),
+        )
+        conn.execute(
+            """
+            UPDATE buses
+            SET ticket_occupancy = ticket_occupancy + 1,
+                sensor_occupancy = MIN(capacity, sensor_occupancy + 1),
+                last_heartbeat = CURRENT_TIMESTAMP
+            WHERE bus_id = ?;
+            """,
+            (bus_id,),
+        )
+        bus_row = conn.execute(
+            "SELECT sensor_occupancy, reg_no FROM buses WHERE bus_id = ?",
+            (bus_id,),
+        ).fetchone()
+        new_sensor_occ = int(bus_row["sensor_occupancy"])
+        reg_no = bus_row["reg_no"]
+        conn.execute(
+            """
+            INSERT INTO sensor_events (location_type, entity_id, entries_count, exits_count, net_count)
+            VALUES ('BUS_DOOR', ?, 1, 0, ?);
+            """,
+            (bus_id, new_sensor_occ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    return {
+        "message": f"Boarded {reg_no} with {fare_type} ({ticket_id}).",
+        "status": "BOARDED",
+        "ticket_id": ticket_id,
+        "fare_type": fare_type,
+        "bus_id": bus_id,
+        "reg_no": reg_no,
+    }
+
+
+def cancel_passenger(request_id: str, db_path: str = DEFAULT_DB_PATH) -> Dict[str, Any]:
+    conn = get_connection(db_path)
+    try:
+        req = conn.execute(
+            "SELECT * FROM passenger_requests WHERE request_id = ?",
+            (request_id,),
+        ).fetchone()
+        if not req:
+            raise KeyError(f"Passenger request {request_id} not found.")
+        req_dict = dict(req)
+        if req_dict["status"] == "WAITING":
+            # Schema CHECK constraint allows ('WAITING', 'BOARDED', 'COMPLETED')
+            conn.execute(
+                "UPDATE passenger_requests SET status = 'COMPLETED' WHERE request_id = ?",
+                (request_id,),
+            )
+            conn.execute(
+                "UPDATE stops SET waiting_count = MAX(0, waiting_count - 1) WHERE stop_id = ?",
+                (req_dict["origin_stop_id"],),
+            )
+            conn.commit()
+    finally:
+        conn.close()
+
+    return {
+        "request_id": request_id,
+        "status": "CANCELLED",
+        "message": "Left the waiting queue.",
+    }
+
+
+def get_live_snapshot(db_path: str = DEFAULT_DB_PATH) -> Dict[str, Any]:
+    stops = list_stops_with_urgency(db_path)
+    conn = get_connection(db_path)
+    try:
+        routes = [dict(r) for r in conn.execute("SELECT * FROM routes;").fetchall()]
+        for r in routes:
+            r["ordered_stop_ids"] = json.loads(r["ordered_stop_ids"])
+        buses = [dict(b) for b in conn.execute("SELECT * FROM buses;").fetchall()]
+        for b in buses:
+            b["past_route_stops"] = json.loads(b["past_route_stops"])
+            b["expected_route_stops"] = json.loads(b["expected_route_stops"])
+            b["proposed_route_stops"] = (
+                json.loads(b["proposed_route_stops"]) if b["proposed_route_stops"] else None
+            )
+        reqs = [
+            dict(p)
+            for p in conn.execute(
+                """
+                SELECT * FROM passenger_requests
+                WHERE status = 'WAITING'
+                ORDER BY priority_score DESC, priority_weight DESC, requested_at ASC;
+                """
+            ).fetchall()
+        ]
+    finally:
+        conn.close()
+
+    return {
+        "server_time": datetime.now(timezone.utc).isoformat(),
+        "stops": stops,
+        "routes": routes,
+        "buses": buses,
+        "passenger_requests": reqs,
+    }

@@ -1,0 +1,69 @@
+from __future__ import annotations
+
+import os
+import sys
+
+from fastapi.testclient import TestClient
+
+BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if BACKEND_DIR not in sys.path:
+    sys.path.insert(0, BACKEND_DIR)
+
+from main import app  # noqa: E402
+
+
+def test_admin_overview_whatif_and_recommendation_decision():
+    client = TestClient(app)
+
+    # Reset cleanly first
+    r_reset = client.post("/api/demo/reset")
+    assert r_reset.status_code == 200
+
+    # Overview check
+    r_ov = client.get("/api/admin/overview")
+    assert r_ov.status_code == 200
+    ov = r_ov.json()
+    assert len(ov["stops"]) == 8
+    assert len(ov["routes"]) == 4
+    assert len(ov["buses"]) == 12
+    assert len(ov["edges"]) >= 6
+    assert ov["kpis"]["active_fleet"] == 12
+
+    # Trigger Basavanagudi Fair surge -> spikes waiting_count & surge_rate
+    r_surge = client.post("/api/demo/basavanagudi_surge")
+    assert r_surge.status_code == 200
+    bsg = next(s for s in r_surge.json()["overview"]["stops"] if s["stop_id"] == "STP_BSG")
+    assert bsg["surge_rate"] >= 0.9
+    assert bsg["waiting_count"] >= 5
+
+    # Run 4-scenario Parallel Reality simulation
+    r_sim = client.post("/api/simulate-whatif", json={"target_stop_id": "STP_BSG"})
+    assert r_sim.status_code == 200
+    sims = r_sim.json()["simulations"]
+    assert len(sims) == 4
+    assert sum(s["is_ai_recommended"] for s in sims) == 1
+
+    # Accept pending recommendation -> updates bus route & active_bus_count cleanly
+    pending = [r for r in r_sim.json()["overview"]["recommendations"] if r["admin_decision"] == "PENDING"]
+    assert len(pending) >= 1
+    rec = pending[0]
+    r_dec = client.post(f"/api/recommendations/{rec['rec_id']}/decide", json={"decision": "ACCEPTED"})
+    assert r_dec.status_code == 200
+    assert r_dec.json()["recommendation"]["admin_decision"] == "ACCEPTED"
+
+    updated_bus = next(b for b in r_dec.json()["overview"]["buses"] if b["bus_id"] == rec["bus_id"])
+    assert updated_bus["assigned_route_id"] == rec["to_route_id"]
+    assert updated_bus["proposed_route_stops"] is None
+
+    # Network drop & ticket mismatch demo triggers
+    r_net = client.post("/api/demo/network_drop")
+    assert r_net.status_code == 200
+    assert any(s["comm_status"] == "FAILED" for s in r_net.json()["overview"]["stops"])
+
+    r_tm = client.post("/api/demo/ticket_mismatch")
+    assert r_tm.status_code == 200
+    alerts = r_tm.json()["overview"]["reconciliation_alerts"]
+    assert any(a["bus_id"] == "BUS_102" and a["resolved"] == 0 for a in alerts)
+
+    # Restore clean state
+    client.post("/api/demo/reset")
